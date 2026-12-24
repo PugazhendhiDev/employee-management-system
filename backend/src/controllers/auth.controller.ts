@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { signupUser, signinUser, logoutUser } from '../services/auth.service.ts';
+import { AppError } from '../utils/AppError.ts';
 
 const cookieOptions = {
   httpOnly: true,
@@ -23,7 +24,11 @@ export async function signin(req: Request, res: Response): Promise<void> {
 }
 
 export async function logout(req: Request, res: Response): Promise<void> {
-  await logoutUser(req.user?.userId);
+  if (!req.user) {
+    throw new AppError('Unauthorized.', 401);
+  }
+
+  await logoutUser(req.user.userId);
 
   res.clearCookie('token');
   res.status(200).json({ message: 'Logged out successfully.' });
