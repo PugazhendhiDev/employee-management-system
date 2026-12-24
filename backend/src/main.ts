@@ -1,7 +1,10 @@
 import "dotenv/config"
-import express, { Request, Response} from "express"
+import express, { Request, Response, NextFunction } from "express"
 import cors from "cors"
 import cookieParser from "cookie-parser";
+import { AppError } from "./utils/AppError.ts";
+
+import authRoute from "./routes/auth.routes.ts";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -19,8 +22,16 @@ app.use(cors({
 
 app.use(cookieParser());
 
-app.get('/', (req: Request, res: Response) => {
-  res.json({ status: 'Employee Management API is running' });
+app.use("/auth", authRoute)
+
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof AppError) {
+    res.status(err.status).json({ message: err.message });
+    return;
+  }
+
+  console.error('Unexpected Error:', err);
+  res.status(500).json({ message: 'Internal server error.' });
 });
 
 app.listen(PORT, () => {
