@@ -110,9 +110,7 @@ export async function signinUser(data: Signin) {
   };
 }
 
-export async function logoutUser(userId?: string) {
-  if (!userId) return;
-
+export async function logoutUser(userId: string) {
   await prisma.user.update({
     where: { id: userId },
     data: { lastLogout: new Date() },
