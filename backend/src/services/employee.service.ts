@@ -1,0 +1,193 @@
+import bcrypt from 'bcryptjs';
+import { prisma } from '../lib/prisma.ts';
+import { AppError } from '../utils/AppError.ts';
+import { EmployeeStatus } from '../generated/prisma/client.ts';
+
+interface CreateEmployeeWithAccountInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  phone?: string;
+  designation: string;
+  salary?: number;
+  joiningDate?: string;
+  departmentId: string;
+}
+
+interface UpdateEmployeeInput {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  designation?: string;
+  salary?: number;
+  joiningDate?: string;
+  status?: EmployeeStatus;
+  departmentId?: string;
+}
+
+export async function getAllEmployees(includeInactive = false) {
+  return prisma.employee.findMany({
+    where: includeInactive ? undefined : { status: 'Active' },
+    orderBy: { createdAt: 'desc' },
+    include: {
+      department: { select: { id: true, name: true } },
+      user: { select: { id: true, email: true, role: true } },
+    },
+  });
+}
+
+export async function getEmployeeById(id: string) {
+  const employee = await prisma.employee.findUnique({
+    where: { id },
+    include: {
+      department: { select: { id: true, name: true } },
+      user: { select: { id: true, email: true, role: true } },
+    },
+  });
+
+  if (!employee) {
+    throw new AppError('Employee not found.', 404);
+  }
+
+  return employee;
+}
+
+export async function createEmployee(data: CreateEmployeeWithAccountInput) {
+  const email = data.email.trim().toLowerCase();
+
+  const [existingUser, existingEmployee] = await Promise.all([
+    prisma.user.findUnique({ where: { email } }),
+    prisma.employee.findUnique({ where: { email } }),
+  ]);
+
+  if (existingUser || existingEmployee) {
+    throw new AppError('An account or employee with this email already exists.', 409);
+  }
+
+  const department = await prisma.department.findUnique({
+    where: { id: data.departmentId },
+  });
+
+  if (!department) {
+    throw new AppError('Selected department does not exist.', 404);
+  }
+
+  const passwordHash = await bcrypt.hash(data.password, 10);
+  const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`;
+
+  return prisma.$transaction(async (tx) => {
+    const newUser = await tx.user.create({
+      data: {
+        name: fullName,
+        email,
+        passwordHash,
+        role: 'User',
+      },
+    });
+
+    return tx.employee.create({
+      data: {
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        email,
+        phone: data.phone?.trim(),
+        designation: data.designation.trim(),
+        salary: data.salary,
+        joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
+        departmentId: data.departmentId,
+        userId: newUser.id,
+      },
+      include: {
+        department: { select: { id: true, name: true } },
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+  });
+}
+
+export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
+  const employee = await prisma.employee.findUnique({ where: { id } });
+
+  if (!employee) {
+    throw new AppError('Employee not found.', 404);
+  }
+
+  if (data.departmentId) {
+    const department = await prisma.department.findUnique({
+      where: { id: data.departmentId },
+    });
+    if (!department) {
+      throw new AppError('Selected department does not exist.', 404);
+    }
+  }
+
+  const normalizedEmail = data.email?.trim().toLowerCase();
+  const updatedFirstName = data.firstName?.trim() ?? employee.firstName;
+  const updatedLastName = data.lastName?.trim() ?? employee.lastName;
+
+  return prisma.$transaction(async (tx) => {
+    if (employee.userId && (data.firstName || data.lastName || normalizedEmail)) {
+      await tx.user.update({
+        where: { id: employee.userId },
+        data: {
+          name: `${updatedFirstName} ${updatedLastName}`,
+          ...(normalizedEmail && { email: normalizedEmail }),
+        },
+      });
+    }
+
+    return tx.employee.update({
+      where: { id },
+      data: {
+        firstName: data.firstName?.trim(),
+        lastName: data.lastName?.trim(),
+        email: normalizedEmail,
+        phone: data.phone?.trim(),
+        designation: data.designation?.trim(),
+        salary: data.salary,
+        joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
+        status: data.status,
+        departmentId: data.departmentId,
+      },
+      include: {
+        department: { select: { id: true, name: true } },
+        user: { select: { id: true, email: true, role: true } },
+      },
+    });
+  });
+}
+
+export async function deactivateEmployee(id: string) {
+  const employee = await prisma.employee.findUnique({ where: { id } });
+
+  if (!employee) {
+    throw new AppError('Employee not found.', 404);
+  }
+
+  if (employee.status === 'Inactive') {
+    throw new AppError('Employee is already inactive.', 400);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedEmployee = await tx.employee.update({
+      where: { id },
+      data: {
+        status: 'Inactive',
+        userId: null,
+      },
+      include: {
+        department: { select: { id: true, name: true } },
+      },
+    });
+
+    if (employee.userId) {
+      await tx.user.delete({
+        where: { id: employee.userId },
+      });
+    }
+
+    return updatedEmployee;
+  });
+}

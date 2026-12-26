@@ -28,3 +28,10 @@ export async function logout(req: Request, res: Response): Promise<void> {
   res.clearCookie('token');
   res.status(200).json({ message: 'Logged out successfully.' });
 }
+
+export async function verify(req: Request, res: Response): Promise<void> {
+  res.status(200).json({
+    authenticated: true,
+    user: req.user,
+  });
+}

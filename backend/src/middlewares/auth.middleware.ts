@@ -4,6 +4,8 @@ import { AppError } from '../utils/AppError.ts';
 
 export interface JwtUserPayload {
   userId: string;
+  name: string;
+  email: string;
   role: string;
 }
 
@@ -39,10 +41,14 @@ export function verifyToken(req: Request, res: Response, next: NextFunction): vo
       typeof decoded === 'object' &&
       decoded !== null &&
       'userId' in decoded &&
+      'name' in decoded &&
+      'email' in decoded &&
       'role' in decoded
     ) {
       req.user = {
         userId: String(decoded.userId),
+        name: String(decoded.name),
+        email: String(decoded.email),
         role: String(decoded.role),
       };
       next();
@@ -56,13 +62,4 @@ export function verifyToken(req: Request, res: Response, next: NextFunction): vo
     }
     throw new AppError('Invalid or expired token.', 401);
   }
-}
-
-export function authorizeRoles(...allowedRoles: string[]) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user || !allowedRoles.includes(req.user.role)) {
-      throw new AppError('Forbidden: You do not have permission.', 403);
-    }
-    next();
-  };
 }

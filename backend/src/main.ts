@@ -1,10 +1,15 @@
-import "dotenv/config"
-import express, { Request, Response, NextFunction } from "express"
-import cors from "cors"
+import "dotenv/config";
+import express, { Request, Response, NextFunction } from "express";
+import cors from "cors";
 import cookieParser from "cookie-parser";
 import { AppError } from "./utils/AppError.ts";
 
 import authRoute from "./routes/auth.routes.ts";
+import departmentRoute from "./routes/department.routes.ts";
+import employeeRoute from './routes/employee.routes.ts';
+import leaveRoute from './routes/leave.routes.ts';
+import attendanceRoute from './routes/attendance.routes.ts';
+import dashboardRoute from './routes/dashboard.routes.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -22,7 +27,12 @@ app.use(cors({
 
 app.use(cookieParser());
 
-app.use("/auth", authRoute)
+app.use("/auth", authRoute);
+app.use("/departments", departmentRoute);
+app.use('/employees', employeeRoute);
+app.use('/leaves', leaveRoute);
+app.use('/attendance', attendanceRoute);
+app.use('/dashboard', dashboardRoute);
 
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (err instanceof AppError) {

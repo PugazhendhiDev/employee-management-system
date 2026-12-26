@@ -12,6 +12,24 @@ enum Role {
   User
 }
 
+enum EmployeeStatus {
+  Active
+  Inactive
+}
+
+enum AttendanceStatus {
+  Present
+  Absent
+  Late
+  HalfDay
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   name         String    @db.VarChar(100)
@@ -20,8 +38,72 @@ model User {
   role         Role      @default(User)
   lastLogin    DateTime? @map("last_login") @db.Timestamp(0)
   lastLogout   DateTime? @map("last_logout") @db.Timestamp(0)
+  employee     Employee?
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
 
   @@map("users")
+}
+
+model Department {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @unique @db.VarChar(100)
+  description String?    @db.VarChar(255)
+  employees   Employee[]
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("departments")
+}
+
+model Employee {
+  id           String         @id @default(uuid()) @db.Uuid
+  firstName    String         @map("first_name") @db.VarChar(100)
+  lastName     String         @map("last_name") @db.VarChar(100)
+  email        String         @unique @db.VarChar(255)
+  phone        String?        @db.VarChar(20)
+  designation  String         @db.VarChar(100)
+  salary       Decimal?       @db.Decimal(10, 2)
+  joiningDate  DateTime       @default(now()) @map("joining_date") @db.Date
+  status       EmployeeStatus @default(Active)
+  departmentId String         @map("department_id") @db.Uuid
+  department   Department     @relation(fields: [departmentId], references: [id])
+  userId       String?        @unique @map("user_id") @db.Uuid
+  user         User?          @relation(fields: [userId], references: [id])
+  attendances  Attendance[]
+  leaves       Leave[]
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("employees")
+}
+
+model Attendance {
+  id         String           @id @default(uuid()) @db.Uuid
+  date       DateTime         @db.Date
+  checkIn    DateTime?        @map("check_in") @db.Timestamp(0)
+  checkOut   DateTime?        @map("check_out") @db.Timestamp(0)
+  status     AttendanceStatus @default(Present)
+  employeeId String           @map("employee_id") @db.Uuid
+  employee   Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@unique([employeeId, date])
+  @@map("attendances")
+}
+
+model Leave {
+  id         String      @id @default(uuid()) @db.Uuid
+  type       String      @db.VarChar(50)
+  startDate  DateTime    @map("start_date") @db.Date
+  endDate    DateTime    @map("end_date") @db.Date
+  reason     String      @db.Text
+  status     LeaveStatus @default(Pending)
+  employeeId String      @map("employee_id") @db.Uuid
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+
+  @@map("leaves")
 }

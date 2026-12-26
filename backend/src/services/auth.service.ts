@@ -17,13 +17,13 @@ interface Signin {
   password: string;
 }
 
-function generateToken(userId: string, role: string): string {
+function generateToken(userId: string, name: string, email: string, role: string): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new AppError('JWT_SECRET is not configured.', 500);
   }
 
-  return jwt.sign({ userId, role }, secret, { expiresIn: '7d' });
+  return jwt.sign({ userId, name, email, role }, secret, { expiresIn: '7d' });
 }
 
 export async function signupUser(data: Signup) {
@@ -57,7 +57,7 @@ export async function signupUser(data: Signup) {
     },
   });
 
-  const token = generateToken(user.id, user.role);
+  const token = generateToken(user.id, user.name, user.email, user.role);
 
   return {
     user: {
@@ -96,7 +96,7 @@ export async function signinUser(data: Signin) {
     data: { lastLogin: new Date() },
   });
 
-  const token = generateToken(updatedUser.id, updatedUser.role);
+  const token = generateToken(updatedUser.id, updatedUser.name, updatedUser.email, updatedUser.role);
 
   return {
     user: {
