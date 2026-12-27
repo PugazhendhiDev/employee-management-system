@@ -10,6 +10,7 @@ import employeeRoute from './routes/employee.routes.ts';
 import leaveRoute from './routes/leave.routes.ts';
 import attendanceRoute from './routes/attendance.routes.ts';
 import dashboardRoute from './routes/dashboard.routes.ts';
+import profileRoute from './routes/profile.routes.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -33,6 +34,7 @@ app.use('/employees', employeeRoute);
 app.use('/leaves', leaveRoute);
 app.use('/attendance', attendanceRoute);
 app.use('/dashboard', dashboardRoute);
+app.use("/profile", profileRoute)
 
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (err instanceof AppError) {

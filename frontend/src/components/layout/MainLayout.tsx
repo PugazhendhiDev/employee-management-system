@@ -19,7 +19,12 @@ export default function MainLayout({
   const activeMenu = menuItems.find((item) =>
     location.pathname.startsWith(item.key)
   );
-  const pageTitle = activeMenu ? activeMenu.label : "Dashboard";
+  const isProfile = location.pathname.startsWith("/profile");
+  const pageTitle = isProfile
+    ? "My Profile"
+    : activeMenu
+      ? activeMenu.label
+      : "Dashboard";
 
   return (
     <div className="w-full h-screen overflow-hidden flex bg-slate-100">

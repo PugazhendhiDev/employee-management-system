@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { ToastContainer } from "react-toastify";
 import api from "./api/axios";
 import type { AuthUser } from "./types/auth";
 
@@ -15,6 +16,7 @@ import AdminLeavesPage from "./pages/admin/AdminLeavesPage.tsx";
 import UserDashboard from "./pages/user/UserDashboard.tsx";
 import MyAttendancePage from "./pages/user/MyAttendancePage.tsx";
 import MyLeavesPage from "./pages/user/MyLeavesPage.tsx";
+import ProfilePage from "./pages/shared/ProfilePage.tsx";
 
 const App = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -59,55 +61,71 @@ const App = () => {
   const isAdmin = user?.role === "Admin";
 
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          user ? (
-            <MainLayout
-              role={user.role}
-              userName={user.name}
-              onLogout={handleLogout}
-            />
-          ) : (
-            <SigninForm onAuthSuccess={setUser} />
-          )
-        }
-      >
-        <Route index element={<Navigate to="/dashboard" replace />} />
+    <>
+      <ToastContainer />
+      <Routes>
         <Route
-          path="dashboard"
-          element={isAdmin ? <AdminDashboard /> : <UserDashboard />}
+          path="/signin"
+          element={
+            user ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <SigninForm onAuthSuccess={setUser} />
+            )
+          }
         />
-        <Route
-          path="attendance"
-          element={isAdmin ? <AdminAttendancePage /> : <MyAttendancePage />}
-        />
-        <Route
-          path="leaves"
-          element={isAdmin ? <AdminLeavesPage /> : <MyLeavesPage />}
-        />
-        {isAdmin && (
-          <>
-            <Route path="employees" element={<EmployeesPage />} />
-            <Route path="departments" element={<DepartmentsPage />} />
-          </>
-        )}
-      </Route>
 
-      <Route
-        path="/signin"
-        element={
-          user ? (
-            <Navigate to="/" replace />
-          ) : (
-            <SigninForm onAuthSuccess={setUser} />
-          )
-        }
-      />
+        <Route
+          path="/"
+          element={
+            user ? (
+              <MainLayout
+                role={user.role}
+                userName={user.name}
+                onLogout={handleLogout}
+              />
+            ) : (
+              <Navigate to="/signin" replace />
+            )
+          }
+        >
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path="dashboard"
+            element={isAdmin ? <AdminDashboard /> : <UserDashboard />}
+          />
+          <Route
+            path="attendance"
+            element={isAdmin ? <AdminAttendancePage /> : <MyAttendancePage />}
+          />
+          <Route
+            path="leaves"
+            element={isAdmin ? <AdminLeavesPage /> : <MyLeavesPage />}
+          />
+          <Route
+            path="profile"
+            element={
+              <ProfilePage
+                onProfileUpdate={(newName) =>
+                  setUser((prev) => (prev ? { ...prev, name: newName } : null))
+                }
+              />
+            }
+          />
+          {isAdmin && (
+            <>
+              <Route path="employees" element={<EmployeesPage />} />
+              <Route path="departments" element={<DepartmentsPage />} />
+            </>
+          )}
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route
+          path="*"
+          element={<Navigate to={user ? "/dashboard" : "/signin"} replace />}
+        />
+      </Routes>
+    </>
   );
 };
 
