@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "react-toastify";
+import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
 interface DashboardStats {
@@ -70,6 +70,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      <ToastContainer/>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-500">

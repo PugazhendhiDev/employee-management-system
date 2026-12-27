@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import { toast } from "react-toastify";
+import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
 interface UserDashboardData {
@@ -97,6 +97,7 @@ export default function UserDashboard() {
 
   return (
     <div className="space-y-6">
+      <ToastContainer/>
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">

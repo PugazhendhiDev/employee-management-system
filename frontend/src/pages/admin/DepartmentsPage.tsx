@@ -1,6 +1,6 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import axios from "axios";
-import { toast } from "react-toastify";
+import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
 interface Department {
@@ -95,6 +95,7 @@ export default function DepartmentsPage() {
 
   return (
     <div className="space-y-6">
+      <ToastContainer/>
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <h2 className="text-base font-semibold text-slate-900 mb-4">
           {editingId ? "Edit Department" : "Add New Department"}

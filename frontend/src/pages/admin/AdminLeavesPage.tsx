@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { toast } from "react-toastify";
+import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
 interface LeaveRequest {
@@ -58,6 +58,7 @@ export default function AdminLeavesPage() {
 
   return (
     <div className="space-y-6">
+      <ToastContainer/>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {["", "Pending", "Approved", "Rejected"].map((status) => (

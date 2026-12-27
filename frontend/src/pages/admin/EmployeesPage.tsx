@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
 import axios from "axios";
-import { toast } from "react-toastify";
+import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
 interface Department {
@@ -141,6 +141,7 @@ export default function EmployeesPage() {
 
     return (
         <div className="space-y-6">
+            <ToastContainer/>
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                     <input
