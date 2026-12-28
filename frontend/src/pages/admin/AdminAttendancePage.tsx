@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { toast, ToastContainer } from 'react-toastify';
 import api from '../../api/axios';
@@ -136,6 +136,18 @@ function clampDateTimeToDate(value: string, targetDate: string): string {
   return normalized;
 }
 
+function isoToLocalDateTimeInput(isoValue: string | null): string {
+  if (!isoValue) return '';
+  const parsed = new Date(isoValue);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  const hh = String(parsed.getHours()).padStart(2, '0');
+  const mm = String(parsed.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d}T${hh}:${mm}`;
+}
+
 function toIsoOrUndefined(localValue: string, targetDate: string): string | undefined {
   if (!localValue) return undefined;
   const clamped = clampDateTimeToDate(localValue, targetDate);
@@ -198,6 +210,8 @@ export default function AdminAttendancePage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
 
+  const hydratedKeyRef = useRef<string>('');
+
   const [manualForm, setManualForm] = useState({
     employeeId: '',
     status: 'Present' as 'Present' | 'Absent' | 'Late' | 'HalfDay',
@@ -231,6 +245,11 @@ export default function AdminAttendancePage() {
     profilePrefs.mode === 'auto' ? browserZone : profilePrefs.manualTimeZone;
 
   const { min: dtMin, max: dtMax } = getLocalMinMaxDateTime(dateFilter);
+
+  const selectedRow = useMemo(
+    () => rows.find((row) => row.employee.id === manualForm.employeeId) ?? null,
+    [rows, manualForm.employeeId]
+  );
 
   const fetchEmployees = async () => {
     try {
@@ -269,8 +288,43 @@ export default function AdminAttendancePage() {
     fetchAttendance(dateFilter);
   }, [dateFilter]);
 
+  useEffect(() => {
+    if (!manualForm.employeeId) {
+      hydratedKeyRef.current = '';
+      return;
+    }
+
+    const key = `${manualForm.employeeId}:${dateFilter}`;
+    if (hydratedKeyRef.current === key) return;
+
+    const existing = rows.find((row) => row.employee.id === manualForm.employeeId);
+    hydratedKeyRef.current = key;
+
+    if (!existing) {
+      setManualForm((prev) => ({
+        ...prev,
+        status: 'Present',
+        checkInLocal: '',
+        checkOutLocal: '',
+        lockStatus: false,
+        remarks: '',
+      }));
+      return;
+    }
+
+    setManualForm((prev) => ({
+      ...prev,
+      status: existing.status,
+      checkInLocal: isoToLocalDateTimeInput(existing.checkIn),
+      checkOutLocal: isoToLocalDateTimeInput(existing.checkOut),
+      lockStatus: Boolean(existing.isManualLock),
+      remarks: existing.remarks ?? '',
+    }));
+  }, [manualForm.employeeId, dateFilter, rows]);
+
   const handleRosterDateChange = (value: string) => {
     const clamped = clampToTodayDate(value);
+    hydratedKeyRef.current = '';
     setDateFilter(clamped);
     setManualForm((prev) => ({
       ...prev,
@@ -296,6 +350,37 @@ export default function AdminAttendancePage() {
       ? clampDateTimeToDate(manualForm.checkOutLocal, targetDate)
       : '';
 
+    const checkInIso = toIsoOrUndefined(clampedCheckIn, targetDate);
+    const checkOutIso = toIsoOrUndefined(clampedCheckOut, targetDate);
+
+    const effectiveCheckInIso = checkInIso ?? selectedRow?.checkIn ?? undefined;
+    const effectiveCheckOutIso = checkOutIso ?? selectedRow?.checkOut ?? undefined;
+
+    if (effectiveCheckOutIso && !effectiveCheckInIso) {
+      toast.error('Set Check In before setting Check Out.');
+      return;
+    }
+    if (
+      effectiveCheckInIso &&
+      effectiveCheckOutIso &&
+      new Date(effectiveCheckOutIso) < new Date(effectiveCheckInIso)
+    ) {
+      toast.error('Check Out cannot be earlier than Check In.');
+      return;
+    }
+
+    const existingCheckInIso = selectedRow?.checkIn
+      ? new Date(selectedRow.checkIn).toISOString()
+      : undefined;
+    const existingCheckOutIso = selectedRow?.checkOut
+      ? new Date(selectedRow.checkOut).toISOString()
+      : undefined;
+
+    const checkInToSend =
+      checkInIso && checkInIso !== existingCheckInIso ? checkInIso : undefined;
+    const checkOutToSend =
+      checkOutIso && checkOutIso !== existingCheckOutIso ? checkOutIso : undefined;
+
     setManualForm((prev) => ({
       ...prev,
       checkInLocal: clampedCheckIn,
@@ -308,13 +393,15 @@ export default function AdminAttendancePage() {
         employeeId: manualForm.employeeId,
         date: targetDate,
         status: manualForm.status,
-        checkIn: toIsoOrUndefined(clampedCheckIn, targetDate),
-        checkOut: toIsoOrUndefined(clampedCheckOut, targetDate),
+        checkIn: checkInToSend,
+        checkOut: checkOutToSend,
         lockStatus: manualForm.lockStatus,
         isManualLock: manualForm.lockStatus,
-        remarks: manualForm.remarks.trim() || undefined,
+        remarks: manualForm.remarks.trim() || null,
       });
       toast.success('Attendance updated.');
+      await fetchAttendance(targetDate);
+      hydratedKeyRef.current = '';
       setManualForm({
         employeeId: '',
         status: 'Present',
@@ -323,7 +410,6 @@ export default function AdminAttendancePage() {
         lockStatus: false,
         remarks: '',
       });
-      await fetchAttendance(targetDate);
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(error.response?.data?.message || 'Failed to save override.');
@@ -394,9 +480,10 @@ export default function AdminAttendancePage() {
           <select
             required
             value={manualForm.employeeId}
-            onChange={(e) =>
-              setManualForm((prev) => ({ ...prev, employeeId: e.target.value }))
-            }
+            onChange={(e) => {
+              hydratedKeyRef.current = '';
+              setManualForm((prev) => ({ ...prev, employeeId: e.target.value }));
+            }}
             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
           >
             <option value="" disabled hidden>

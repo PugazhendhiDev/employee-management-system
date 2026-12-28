@@ -40,7 +40,16 @@ export async function clockOut(req: Request, res: Response): Promise<void> {
 }
 
 export async function markAttendance(req: Request, res: Response): Promise<void> {
-  const { employeeId, date, checkIn, checkOut, status, lockStatus, isManualLock } = req.body;
+  const {
+    employeeId,
+    date,
+    checkIn,
+    checkOut,
+    status,
+    lockStatus,
+    isManualLock,
+    remarks,
+  } = req.body;
 
   if (!employeeId || !date || !status) {
     throw new AppError('Employee ID, date, and status are required.', 400);
@@ -80,13 +89,21 @@ export async function markAttendance(req: Request, res: Response): Promise<void>
     throw new AppError('Check-out time cannot be in the future.', 400);
   }
 
+  const normalizedRemarks =
+    typeof remarks === 'string'
+      ? remarks.trim() || null
+      : remarks === null
+        ? null
+        : undefined;
+
   const record = await upsertManualAttendance({
     employeeId,
-    date: todayUtcStr,
+    date: requestedDateStr,
     checkIn: parsedCheckIn,
     checkOut: parsedCheckOut,
     status,
     isManualLock: Boolean(lockStatus ?? isManualLock),
+    remarks: normalizedRemarks,
   });
 
   res.status(200).json({

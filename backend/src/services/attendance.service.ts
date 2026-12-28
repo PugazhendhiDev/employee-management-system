@@ -106,6 +106,12 @@ export async function checkInEmployee(userId: string, now: Date = new Date()) {
     if (existing?.checkIn) {
       throw new AppError('You have already checked in for your current shift.', 400);
     }
+    if (existing?.checkOut && now.getTime() > existing.checkOut.getTime()) {
+      throw new AppError(
+        'Cannot check in after an existing check-out time. Contact an admin.',
+        400
+      );
+    }
 
     const computedStatus = evaluateCheckInStatus(now, policy);
 
@@ -199,15 +205,32 @@ export async function upsertManualAttendance(
   if (input.checkOut && !checkOutDate) {
     throw new AppError('Invalid checkOut timestamp.', 400);
   }
-  if (checkInDate && checkOutDate && checkOutDate.getTime() < checkInDate.getTime()) {
+
+  const existing = await prisma.attendance.findUnique({
+    where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
+  });
+
+  const effectiveCheckIn = checkInDate ?? existing?.checkIn ?? null;
+  const effectiveCheckOut = checkOutDate ?? existing?.checkOut ?? null;
+
+  if (effectiveCheckOut && !effectiveCheckIn) {
+    throw new AppError('Cannot set check-out without a check-in.', 400);
+  }
+  if (
+    effectiveCheckIn &&
+    effectiveCheckOut &&
+    effectiveCheckOut.getTime() < effectiveCheckIn.getTime()
+  ) {
     throw new AppError('checkOut cannot be earlier than checkIn.', 400);
   }
 
   const resolvedLock = Boolean(input.isManualLock ?? input.lockStatus ?? false);
   const resolvedAutoClosed = input.isAutoClosed ?? false;
+  const trimmedRemarks =
+    typeof input.remarks === 'string' ? input.remarks.trim() : input.remarks;
   const resolvedRemarks =
-    input.remarks !== undefined
-      ? input.remarks
+    trimmedRemarks !== undefined && trimmedRemarks !== null && trimmedRemarks !== ''
+      ? trimmedRemarks
       : resolvedLock
         ? 'Manually verified and locked by admin.'
         : null;
