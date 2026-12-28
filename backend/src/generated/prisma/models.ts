@@ -10,6 +10,7 @@
  */
 export type * from './models/User.ts'
 export type * from './models/Department.ts'
+export type * from './models/Shift.ts'
 export type * from './models/Employee.ts'
 export type * from './models/Attendance.ts'
 export type * from './models/Leave.ts'

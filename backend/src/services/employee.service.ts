@@ -8,11 +8,13 @@ interface CreateEmployeeWithAccountInput {
   lastName: string;
   email: string;
   password: string;
-  phone?: string;
+  phone?: string | null;
   designation: string;
   salary?: number;
   joiningDate?: string;
   departmentId: string;
+  timezone?: string;
+  shiftId?: string | null;
 }
 
 interface UpdateEmployeeInput {
@@ -25,6 +27,18 @@ interface UpdateEmployeeInput {
   joiningDate?: string;
   status?: EmployeeStatus;
   departmentId?: string;
+  timezone?: string;
+  shiftId?: string | null;
+  reconcileFutureOnly?: boolean;
+}
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function getAllEmployees(includeInactive = false) {
@@ -33,6 +47,7 @@ export async function getAllEmployees(includeInactive = false) {
     orderBy: { createdAt: 'desc' },
     include: {
       department: { select: { id: true, name: true } },
+      shift: { select: { id: true, name: true, timeZone: true } },
       user: { select: { id: true, email: true, role: true } },
     },
   });
@@ -43,6 +58,7 @@ export async function getEmployeeById(id: string) {
     where: { id },
     include: {
       department: { select: { id: true, name: true } },
+      shift: { select: { id: true, name: true, timeZone: true } },
       user: { select: { id: true, email: true, role: true } },
     },
   });
@@ -74,8 +90,21 @@ export async function createEmployee(data: CreateEmployeeWithAccountInput) {
     throw new AppError('Selected department does not exist.', 404);
   }
 
+  const tz = data.timezone || 'Asia/Kolkata';
+  if (!isValidTimeZone(tz)) {
+    throw new AppError('Invalid IANA timezone.', 400);
+  }
+
+  if (data.shiftId) {
+    const shift = await prisma.shift.findUnique({ where: { id: data.shiftId } });
+    if (!shift) {
+      throw new AppError('Selected shift does not exist.', 404);
+    }
+  }
+
   const passwordHash = await bcrypt.hash(data.password, 10);
   const fullName = `${data.firstName.trim()} ${data.lastName.trim()}`;
+  const normalizedPhone = data.phone?.trim() ? data.phone.trim() : null;
 
   return prisma.$transaction(async (tx) => {
     const newUser = await tx.user.create({
@@ -92,15 +121,18 @@ export async function createEmployee(data: CreateEmployeeWithAccountInput) {
         firstName: data.firstName.trim(),
         lastName: data.lastName.trim(),
         email,
-        phone: data.phone?.trim(),
+        phone: normalizedPhone,
         designation: data.designation.trim(),
         salary: data.salary,
-        joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
+        joiningDate: data.joiningDate ? new Date(`${data.joiningDate}T00:00:00.000Z`) : undefined,
         departmentId: data.departmentId,
+        timezone: tz,
+        shiftId: data.shiftId || null,
         userId: newUser.id,
       },
       include: {
         department: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true, timeZone: true } },
         user: { select: { id: true, email: true, role: true } },
       },
     });
@@ -123,9 +155,27 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
     }
   }
 
+  if (data.timezone !== undefined && !isValidTimeZone(data.timezone)) {
+    throw new AppError('Invalid IANA timezone.', 400);
+  }
+
+  if (data.shiftId) {
+    const shift = await prisma.shift.findUnique({ where: { id: data.shiftId } });
+    if (!shift) {
+      throw new AppError('Selected shift does not exist.', 404);
+    }
+  }
+
   const normalizedEmail = data.email?.trim().toLowerCase();
   const updatedFirstName = data.firstName?.trim() ?? employee.firstName;
   const updatedLastName = data.lastName?.trim() ?? employee.lastName;
+  const trimmedPhone = data.phone?.trim();
+  const normalizedPhone =
+    data.phone === undefined
+      ? undefined
+      : trimmedPhone
+        ? trimmedPhone
+        : null;
 
   return prisma.$transaction(async (tx) => {
     if (employee.userId && (data.firstName || data.lastName || normalizedEmail)) {
@@ -144,15 +194,18 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
         firstName: data.firstName?.trim(),
         lastName: data.lastName?.trim(),
         email: normalizedEmail,
-        phone: data.phone?.trim(),
+        phone: normalizedPhone,
         designation: data.designation?.trim(),
         salary: data.salary,
-        joiningDate: data.joiningDate ? new Date(data.joiningDate) : undefined,
+        joiningDate: data.joiningDate ? new Date(`${data.joiningDate}T00:00:00.000Z`) : undefined,
         status: data.status,
         departmentId: data.departmentId,
+        timezone: data.timezone,
+        shiftId: data.shiftId === undefined ? undefined : data.shiftId || null,
       },
       include: {
         department: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true, timeZone: true } },
         user: { select: { id: true, email: true, role: true } },
       },
     });
@@ -179,6 +232,7 @@ export async function deactivateEmployee(id: string) {
       },
       include: {
         department: { select: { id: true, name: true } },
+        shift: { select: { id: true, name: true, timeZone: true } },
       },
     });
 

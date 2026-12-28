@@ -3,6 +3,61 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import api from "../../api/axios";
 
+const TZ_STORAGE_KEY = "ems_display_tz_prefs";
+
+const COMMON_TIMEZONES = [
+    "Asia/Kolkata",
+    "America/New_York",
+    "America/Chicago",
+    "America/Los_Angeles",
+    "Europe/London",
+    "Asia/Singapore",
+    "UTC",
+] as const;
+
+type DisplayTzMode = "auto" | "manual";
+
+interface DisplayTzPrefs {
+    mode: DisplayTzMode;
+    manualTimeZone: string;
+}
+
+function getDeviceTimeZone(): string {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+    } catch {
+        return "Asia/Kolkata";
+    }
+}
+
+function isValidTimeZone(tz: string): boolean {
+    try {
+        Intl.DateTimeFormat("en-US", { timeZone: tz });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function loadDisplayTzPrefs(fallbackTz?: string): DisplayTzPrefs {
+    const deviceTz = getDeviceTimeZone();
+    const safeFallback = fallbackTz && isValidTimeZone(fallbackTz) ? fallbackTz : deviceTz;
+
+    try {
+        const raw = localStorage.getItem(TZ_STORAGE_KEY);
+        if (!raw) return { mode: "auto", manualTimeZone: safeFallback };
+        const parsed = JSON.parse(raw) as Partial<DisplayTzPrefs>;
+        const mode: DisplayTzMode = parsed.mode === "manual" ? "manual" : "auto";
+        const manualTimeZone =
+            parsed.manualTimeZone && isValidTimeZone(parsed.manualTimeZone)
+                ? parsed.manualTimeZone
+                : safeFallback;
+        return { mode, manualTimeZone };
+    } catch {
+        return { mode: "auto", manualTimeZone: safeFallback };
+    }
+}
+
 interface ProfileData {
     id: string;
     name: string;
@@ -18,6 +73,8 @@ interface ProfileData {
         salary: string | null;
         joiningDate: string;
         status: string;
+        timezone?: string;
+        shift?: { name: string; timeZone: string } | null;
         department: { name: string };
     } | null;
 }
@@ -27,6 +84,8 @@ interface ProfilePageProps {
 }
 
 export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
+    const deviceTz = getDeviceTimeZone();
+
     const [profile, setProfile] = useState<ProfileData | null>(null);
     const [loading, setLoading] = useState<boolean>(true);
     const [editing, setEditing] = useState<boolean>(false);
@@ -37,6 +96,10 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
     const [firstName, setFirstName] = useState<string>("");
     const [lastName, setLastName] = useState<string>("");
     const [phone, setPhone] = useState<string>("");
+
+    const [tzMode, setTzMode] = useState<DisplayTzMode>("auto");
+    const [manualTz, setManualTz] = useState<string>(deviceTz);
+    const [savingTz, setSavingTz] = useState<boolean>(false);
 
     const [currentPassword, setCurrentPassword] = useState<string>("");
     const [newPassword, setNewPassword] = useState<string>("");
@@ -49,6 +112,11 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
             setLastName(data.employee.lastName);
             setPhone(data.employee.phone || "");
         }
+        const prefs = loadDisplayTzPrefs(
+            data.employee?.shift?.timeZone || data.employee?.timezone
+        );
+        setTzMode(prefs.mode);
+        setManualTz(prefs.manualTimeZone);
     };
 
     const loadProfile = async () => {
@@ -105,6 +173,40 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
         }
     };
 
+    const handleDisplayTzSave = async (e: SubmitEvent<HTMLFormElement>) => {
+        e.preventDefault();
+
+        const resolvedTz = tzMode === "auto" ? deviceTz : manualTz;
+        if (!isValidTimeZone(resolvedTz)) {
+            return toast.error("Please select a valid IANA timezone.");
+        }
+
+        try {
+            setSavingTz(true);
+            localStorage.setItem(
+                TZ_STORAGE_KEY,
+                JSON.stringify({ mode: tzMode, manualTimeZone: manualTz })
+            );
+            window.dispatchEvent(new Event("ems-display-tz-updated"));
+
+            await api.patch("/profile/preferences", {
+                displayTimezoneMode: tzMode,
+                displayTimezone: resolvedTz,
+            });
+
+            toast.success(`Display timezone set to ${resolvedTz}.`);
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                toast.error(
+                    error.response?.data?.message ||
+                    "Display timezone saved locally, but server sync failed."
+                );
+            }
+        } finally {
+            setSavingTz(false);
+        }
+    };
+
     const handlePasswordSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
 
@@ -141,6 +243,12 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
     if (!profile) {
         return <p className="text-sm text-red-600">Unable to load profile.</p>;
     }
+
+    const shiftZone =
+        profile.employee?.shift?.timeZone ||
+        profile.employee?.timezone ||
+        "Asia/Kolkata";
+    const activeDisplayTz = tzMode === "auto" ? deviceTz : manualTz;
 
     return (
         <div className="w-full space-y-6">
@@ -269,12 +377,91 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                                 {profile.employee.status}
                             </p>
                         </div>
+                        <div>
+                            <p className="text-xs uppercase text-slate-500">Assigned Shift TZ</p>
+                            <p className="font-medium text-slate-900 mt-1">
+                                {profile.employee.shift?.name ?? "Default"} · {shiftZone}
+                            </p>
+                        </div>
                     </div>
                 ) : (
                     <p className="text-sm text-slate-500">
                         System administrator account.
                     </p>
                 )}
+            </div>
+
+            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 className="text-base font-semibold text-slate-900">
+                            Display Timezone
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Controls how timestamps are displayed to you. Attendance & shift
+                            cutoffs remain governed by {shiftZone}.
+                        </p>
+                    </div>
+                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                        Active: {activeDisplayTz}
+                    </span>
+                </div>
+
+                <form onSubmit={handleDisplayTzSave} className="space-y-4">
+                    <div className="flex flex-wrap gap-6 text-sm">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                                type="radio"
+                                name="tzMode"
+                                checked={tzMode === "auto"}
+                                onChange={() => setTzMode("auto")}
+                            />
+                            <span>Auto-detect from device ({deviceTz})</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                                type="radio"
+                                name="tzMode"
+                                checked={tzMode === "manual"}
+                                onChange={() => setTzMode("manual")}
+                            />
+                            <span>Manual override</span>
+                        </label>
+                    </div>
+
+                    {tzMode === "manual" && (
+                        <div className="max-w-sm flex items-center gap-2">
+                            <select
+                                value={manualTz}
+                                onChange={(e) => setManualTz(e.target.value)}
+                                className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                            >
+                                {COMMON_TIMEZONES.map((tz) => (
+                                    <option key={tz} value={tz}>
+                                        {tz}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                type="button"
+                                onClick={() => setManualTz(deviceTz)}
+                                className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                            >
+                                Use Device
+                            </button>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
+                        <button
+                            type="submit"
+                            disabled={savingTz}
+                            className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg transition cursor-pointer"
+                        >
+                            {savingTz ? "Saving..." : "Save Timezone"}
+                        </button>
+                    </div>
+                </form>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">

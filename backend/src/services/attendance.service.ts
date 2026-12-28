@@ -1,28 +1,51 @@
 import { prisma } from '../lib/prisma.ts';
 import { AppError } from '../utils/AppError.ts';
-import { AttendanceStatus } from '../generated/prisma/client.ts';
+import type { AttendanceStatus } from '../generated/prisma/client.ts';
+import {
+  DEFAULT_SHIFT_POLICY,
+  assertCheckInAllowed,
+  evaluateCheckInStatus,
+  evaluateCheckOutStatus,
+  getDateKeyInZone,
+  resolveShiftPolicy,
+  toUtcDateOnly,
+} from '../utils/shift-policy.ts';
 
-interface ManualAttendanceInput {
+export interface ManualAttendanceInput {
   employeeId: string;
   date: string;
-  checkIn?: string;
-  checkOut?: string;
+  checkIn?: Date | string;
+  checkOut?: Date | string;
   status: AttendanceStatus;
+  lockStatus?: boolean;
+  isManualLock?: boolean;
+  isAutoClosed?: boolean;
+  remarks?: string | null;
 }
 
-function getNormalizedDate(dateStr?: string): Date {
-  const target = dateStr ? new Date(dateStr) : new Date();
-  if (isNaN(target.getTime())) {
-    throw new AppError('Invalid date format.', 400);
+async function getEmployeeWithShiftByUserId(userId: string) {
+  const employee = await prisma.employee.findUnique({
+    where: { userId },
+    include: { shift: true },
+  });
+  if (!employee) throw new AppError('Employee profile not found.', 404);
+  if (employee.status === 'Inactive') {
+    throw new AppError('Inactive employees cannot clock in.', 403);
   }
-  const yyyy = target.getUTCFullYear();
-  const mm = String(target.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(target.getUTCDate()).padStart(2, '0');
-  return new Date(`${yyyy}-${mm}-${dd}T00:00:00.000Z`);
+  return employee;
+}
+
+function toDateOrUndefined(value?: Date | string): Date | undefined {
+  if (!value) return undefined;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? undefined : value;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
 export async function getAllAttendance(date?: string) {
-  const normalizedDate = date ? getNormalizedDate(date) : undefined;
+  const normalizedDate = date ? toUtcDateOnly(date) : undefined;
 
   return prisma.attendance.findMany({
     where: normalizedDate ? { date: normalizedDate } : undefined,
@@ -35,6 +58,18 @@ export async function getAllAttendance(date?: string) {
           lastName: true,
           email: true,
           designation: true,
+          timezone: true,
+          shift: {
+            select: {
+              id: true,
+              name: true,
+              timeZone: true,
+              startMinutes: true,
+              graceMinutes: true,
+              endMinutes: true,
+              halfDayHours: true,
+            },
+          },
           department: { select: { id: true, name: true } },
         },
       },
@@ -45,11 +80,9 @@ export async function getAllAttendance(date?: string) {
 export async function getAttendanceByUserId(userId: string) {
   const employee = await prisma.employee.findUnique({
     where: { userId },
+    include: { shift: true },
   });
-
-  if (!employee) {
-    throw new AppError('Employee profile not found for this user.', 404);
-  }
+  if (!employee) throw new AppError('Employee profile not found.', 404);
 
   return prisma.attendance.findMany({
     where: { employeeId: employee.id },
@@ -57,111 +90,147 @@ export async function getAttendanceByUserId(userId: string) {
   });
 }
 
-export async function checkInEmployee(userId: string) {
-  const employee = await prisma.employee.findUnique({
-    where: { userId },
-  });
+export async function checkInEmployee(userId: string, now: Date = new Date()) {
+  const employee = await getEmployeeWithShiftByUserId(userId);
+  const policy = resolveShiftPolicy(employee);
 
-  if (!employee) {
-    throw new AppError('Employee profile not found for this user.', 404);
-  }
+  assertCheckInAllowed(now, policy);
 
-  if (employee.status === 'Inactive') {
-    throw new AppError('Inactive employees cannot check in.', 403);
-  }
+  const businessDate = toUtcDateOnly(getDateKeyInZone(now, policy.timeZone));
 
-  const today = getNormalizedDate();
-  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.attendance.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: businessDate } },
+    });
 
-  const existing = await prisma.attendance.findUnique({
-    where: {
-      employeeId_date: {
+    if (existing?.checkIn) {
+      throw new AppError('You have already checked in for your current shift.', 400);
+    }
+
+    const computedStatus = evaluateCheckInStatus(now, policy);
+
+    if (existing) {
+      return tx.attendance.update({
+        where: { id: existing.id },
+        data: {
+          checkIn: now,
+          status: existing.isManualLock ? existing.status : computedStatus,
+          isAutoClosed: existing.isManualLock ? existing.isAutoClosed : false,
+          remarks: existing.isManualLock ? existing.remarks : null,
+        },
+      });
+    }
+
+    return tx.attendance.create({
+      data: {
         employeeId: employee.id,
-        date: today,
+        date: businessDate,
+        checkIn: now,
+        status: computedStatus,
+        isManualLock: false,
+        isAutoClosed: false,
+        remarks: null,
       },
-    },
-  });
-
-  if (existing) {
-    throw new AppError('You have already checked in today.', 400);
-  }
-
-  return prisma.attendance.create({
-    data: {
-      date: today,
-      checkIn: now,
-      status: 'Present',
-      employeeId: employee.id,
-    },
+    });
   });
 }
 
-export async function checkOutEmployee(userId: string) {
-  const employee = await prisma.employee.findUnique({
-    where: { userId },
-  });
+export async function checkOutEmployee(userId: string, now: Date = new Date()) {
+  const employee = await getEmployeeWithShiftByUserId(userId);
+  const policy = resolveShiftPolicy(employee);
+  const businessDate = toUtcDateOnly(getDateKeyInZone(now, policy.timeZone));
 
-  if (!employee) {
-    throw new AppError('Employee profile not found for this user.', 404);
-  }
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.attendance.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: businessDate } },
+    });
 
-  const today = getNormalizedDate();
-  const now = new Date();
+    if (!existing?.checkIn) {
+      throw new AppError('Check-in is required before checking out.', 400);
+    }
+    if (existing.checkOut) {
+      throw new AppError('You have already checked out for your current shift.', 400);
+    }
+    if (now.getTime() < existing.checkIn.getTime()) {
+      throw new AppError('Check-out cannot be earlier than check-in.', 400);
+    }
 
-  const existing = await prisma.attendance.findUnique({
-    where: {
-      employeeId_date: {
-        employeeId: employee.id,
-        date: today,
+    const nextStatus = existing.isManualLock
+      ? existing.status
+      : evaluateCheckOutStatus(existing.checkIn, now, existing.status, policy);
+
+    return tx.attendance.update({
+      where: { id: existing.id },
+      data: {
+        checkOut: now,
+        status: nextStatus,
+        isAutoClosed: false,
+        remarks: null,
       },
-    },
-  });
-
-  if (!existing) {
-    throw new AppError('No check-in record found for today.', 400);
-  }
-
-  if (existing.checkOut) {
-    throw new AppError('You have already checked out today.', 400);
-  }
-
-  return prisma.attendance.update({
-    where: { id: existing.id },
-    data: {
-      checkOut: now,
-    },
+    });
   });
 }
 
-export async function upsertManualAttendance(data: ManualAttendanceInput) {
+export async function upsertManualAttendance(
+  input: ManualAttendanceInput,
+  now: Date = new Date()
+) {
   const employee = await prisma.employee.findUnique({
-    where: { id: data.employeeId },
+    where: { id: input.employeeId },
+    include: { shift: true },
   });
+  if (!employee) throw new AppError('Employee not found.', 404);
 
-  if (!employee) {
-    throw new AppError('Employee not found.', 404);
+  const policy = resolveShiftPolicy(employee);
+  const todayKey = getDateKeyInZone(now, policy.timeZone || DEFAULT_SHIFT_POLICY.timeZone);
+  const targetDate = toUtcDateOnly(input.date);
+  const todayDate = toUtcDateOnly(todayKey);
+
+  if (targetDate.getTime() > todayDate.getTime()) {
+    throw new AppError('Future dates are not allowed for attendance.', 400);
   }
 
-  const normalizedDate = getNormalizedDate(data.date);
+  const checkInDate = toDateOrUndefined(input.checkIn);
+  const checkOutDate = toDateOrUndefined(input.checkOut);
+
+  if (input.checkIn && !checkInDate) {
+    throw new AppError('Invalid checkIn timestamp.', 400);
+  }
+  if (input.checkOut && !checkOutDate) {
+    throw new AppError('Invalid checkOut timestamp.', 400);
+  }
+  if (checkInDate && checkOutDate && checkOutDate.getTime() < checkInDate.getTime()) {
+    throw new AppError('checkOut cannot be earlier than checkIn.', 400);
+  }
+
+  const resolvedLock = Boolean(input.isManualLock ?? input.lockStatus ?? false);
+  const resolvedAutoClosed = input.isAutoClosed ?? false;
+  const resolvedRemarks =
+    input.remarks !== undefined
+      ? input.remarks
+      : resolvedLock
+        ? 'Manually verified and locked by admin.'
+        : null;
 
   return prisma.attendance.upsert({
-    where: {
-      employeeId_date: {
-        employeeId: data.employeeId,
-        date: normalizedDate,
-      },
-    },
+    where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
     update: {
-      checkIn: data.checkIn ? new Date(data.checkIn) : undefined,
-      checkOut: data.checkOut ? new Date(data.checkOut) : undefined,
-      status: data.status,
+      ...(checkInDate ? { checkIn: checkInDate } : {}),
+      ...(checkOutDate ? { checkOut: checkOutDate } : {}),
+      status: input.status,
+      isManualLock: resolvedLock,
+      isAutoClosed: resolvedAutoClosed,
+      remarks: resolvedRemarks,
     },
     create: {
-      employeeId: data.employeeId,
-      date: normalizedDate,
-      checkIn: data.checkIn ? new Date(data.checkIn) : undefined,
-      checkOut: data.checkOut ? new Date(data.checkOut) : undefined,
-      status: data.status,
+      employeeId: employee.id,
+      date: targetDate,
+      checkIn: checkInDate ?? null,
+      checkOut: checkOutDate ?? null,
+      status: input.status,
+      isManualLock: resolvedLock,
+      isAutoClosed: resolvedAutoClosed,
+      remarks: resolvedRemarks,
     },
     include: {
       employee: {
@@ -169,8 +238,8 @@ export async function upsertManualAttendance(data: ManualAttendanceInput) {
           id: true,
           firstName: true,
           lastName: true,
-          email: true,
-          designation: true,
+          timezone: true,
+          department: { select: { id: true, name: true } },
         },
       },
     },

@@ -26,33 +26,42 @@ export type AggregateAttendance = {
 
 export type AttendanceMinAggregateOutputType = {
   id: string | null
+  employeeId: string | null
   date: Date | null
   checkIn: Date | null
   checkOut: Date | null
   status: $Enums.AttendanceStatus | null
-  employeeId: string | null
+  isManualLock: boolean | null
+  isAutoClosed: boolean | null
+  remarks: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
 
 export type AttendanceMaxAggregateOutputType = {
   id: string | null
+  employeeId: string | null
   date: Date | null
   checkIn: Date | null
   checkOut: Date | null
   status: $Enums.AttendanceStatus | null
-  employeeId: string | null
+  isManualLock: boolean | null
+  isAutoClosed: boolean | null
+  remarks: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
 
 export type AttendanceCountAggregateOutputType = {
   id: number
+  employeeId: number
   date: number
   checkIn: number
   checkOut: number
   status: number
-  employeeId: number
+  isManualLock: number
+  isAutoClosed: number
+  remarks: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -61,33 +70,42 @@ export type AttendanceCountAggregateOutputType = {
 
 export type AttendanceMinAggregateInputType = {
   id?: true
+  employeeId?: true
   date?: true
   checkIn?: true
   checkOut?: true
   status?: true
-  employeeId?: true
+  isManualLock?: true
+  isAutoClosed?: true
+  remarks?: true
   createdAt?: true
   updatedAt?: true
 }
 
 export type AttendanceMaxAggregateInputType = {
   id?: true
+  employeeId?: true
   date?: true
   checkIn?: true
   checkOut?: true
   status?: true
-  employeeId?: true
+  isManualLock?: true
+  isAutoClosed?: true
+  remarks?: true
   createdAt?: true
   updatedAt?: true
 }
 
 export type AttendanceCountAggregateInputType = {
   id?: true
+  employeeId?: true
   date?: true
   checkIn?: true
   checkOut?: true
   status?: true
-  employeeId?: true
+  isManualLock?: true
+  isAutoClosed?: true
+  remarks?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -167,11 +185,14 @@ export type AttendanceGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inter
 
 export type AttendanceGroupByOutputType = {
   id: string
+  employeeId: string
   date: Date
   checkIn: Date | null
   checkOut: Date | null
   status: $Enums.AttendanceStatus
-  employeeId: string
+  isManualLock: boolean
+  isAutoClosed: boolean
+  remarks: string | null
   createdAt: Date
   updatedAt: Date
   _count: AttendanceCountAggregateOutputType | null
@@ -199,11 +220,14 @@ export type AttendanceWhereInput = {
   OR?: Prisma.AttendanceWhereInput[]
   NOT?: Prisma.AttendanceWhereInput | Prisma.AttendanceWhereInput[]
   id?: Prisma.UuidFilter<"Attendance"> | string
+  employeeId?: Prisma.UuidFilter<"Attendance"> | string
   date?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   checkIn?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   checkOut?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   status?: Prisma.EnumAttendanceStatusFilter<"Attendance"> | $Enums.AttendanceStatus
-  employeeId?: Prisma.UuidFilter<"Attendance"> | string
+  isManualLock?: Prisma.BoolFilter<"Attendance"> | boolean
+  isAutoClosed?: Prisma.BoolFilter<"Attendance"> | boolean
+  remarks?: Prisma.StringNullableFilter<"Attendance"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
@@ -211,11 +235,14 @@ export type AttendanceWhereInput = {
 
 export type AttendanceOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   checkIn?: Prisma.SortOrderInput | Prisma.SortOrder
   checkOut?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
-  employeeId?: Prisma.SortOrder
+  isManualLock?: Prisma.SortOrder
+  isAutoClosed?: Prisma.SortOrder
+  remarks?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   employee?: Prisma.EmployeeOrderByWithRelationInput
@@ -223,15 +250,18 @@ export type AttendanceOrderByWithRelationInput = {
 
 export type AttendanceWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  employeeId_date?: Prisma.AttendanceEmployeeIdDateCompoundUniqueInput
+  employeeId_date?: Prisma.AttendanceEmployeeId_dateCompoundUniqueInput
   AND?: Prisma.AttendanceWhereInput | Prisma.AttendanceWhereInput[]
   OR?: Prisma.AttendanceWhereInput[]
   NOT?: Prisma.AttendanceWhereInput | Prisma.AttendanceWhereInput[]
+  employeeId?: Prisma.UuidFilter<"Attendance"> | string
   date?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   checkIn?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   checkOut?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   status?: Prisma.EnumAttendanceStatusFilter<"Attendance"> | $Enums.AttendanceStatus
-  employeeId?: Prisma.UuidFilter<"Attendance"> | string
+  isManualLock?: Prisma.BoolFilter<"Attendance"> | boolean
+  isAutoClosed?: Prisma.BoolFilter<"Attendance"> | boolean
+  remarks?: Prisma.StringNullableFilter<"Attendance"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
@@ -239,11 +269,14 @@ export type AttendanceWhereUniqueInput = Prisma.AtLeast<{
 
 export type AttendanceOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   checkIn?: Prisma.SortOrderInput | Prisma.SortOrder
   checkOut?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
-  employeeId?: Prisma.SortOrder
+  isManualLock?: Prisma.SortOrder
+  isAutoClosed?: Prisma.SortOrder
+  remarks?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.AttendanceCountOrderByAggregateInput
@@ -256,11 +289,14 @@ export type AttendanceScalarWhereWithAggregatesInput = {
   OR?: Prisma.AttendanceScalarWhereWithAggregatesInput[]
   NOT?: Prisma.AttendanceScalarWhereWithAggregatesInput | Prisma.AttendanceScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Attendance"> | string
+  employeeId?: Prisma.UuidWithAggregatesFilter<"Attendance"> | string
   date?: Prisma.DateTimeWithAggregatesFilter<"Attendance"> | Date | string
   checkIn?: Prisma.DateTimeNullableWithAggregatesFilter<"Attendance"> | Date | string | null
   checkOut?: Prisma.DateTimeNullableWithAggregatesFilter<"Attendance"> | Date | string | null
   status?: Prisma.EnumAttendanceStatusWithAggregatesFilter<"Attendance"> | $Enums.AttendanceStatus
-  employeeId?: Prisma.UuidWithAggregatesFilter<"Attendance"> | string
+  isManualLock?: Prisma.BoolWithAggregatesFilter<"Attendance"> | boolean
+  isAutoClosed?: Prisma.BoolWithAggregatesFilter<"Attendance"> | boolean
+  remarks?: Prisma.StringNullableWithAggregatesFilter<"Attendance"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Attendance"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Attendance"> | Date | string
 }
@@ -271,6 +307,9 @@ export type AttendanceCreateInput = {
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   employee: Prisma.EmployeeCreateNestedOneWithoutAttendancesInput
@@ -278,11 +317,14 @@ export type AttendanceCreateInput = {
 
 export type AttendanceUncheckedCreateInput = {
   id?: string
+  employeeId: string
   date: Date | string
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
-  employeeId: string
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -293,6 +335,9 @@ export type AttendanceUpdateInput = {
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutAttendancesNestedInput
@@ -300,22 +345,28 @@ export type AttendanceUpdateInput = {
 
 export type AttendanceUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
-  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type AttendanceCreateManyInput = {
   id?: string
+  employeeId: string
   date: Date | string
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
-  employeeId: string
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -326,17 +377,23 @@ export type AttendanceUpdateManyMutationInput = {
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type AttendanceUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
-  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -351,40 +408,49 @@ export type AttendanceOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
-export type AttendanceEmployeeIdDateCompoundUniqueInput = {
+export type AttendanceEmployeeId_dateCompoundUniqueInput = {
   employeeId: string
   date: Date | string
 }
 
 export type AttendanceCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   checkIn?: Prisma.SortOrder
   checkOut?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  employeeId?: Prisma.SortOrder
+  isManualLock?: Prisma.SortOrder
+  isAutoClosed?: Prisma.SortOrder
+  remarks?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type AttendanceMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   checkIn?: Prisma.SortOrder
   checkOut?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  employeeId?: Prisma.SortOrder
+  isManualLock?: Prisma.SortOrder
+  isAutoClosed?: Prisma.SortOrder
+  remarks?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type AttendanceMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   checkIn?: Prisma.SortOrder
   checkOut?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  employeeId?: Prisma.SortOrder
+  isManualLock?: Prisma.SortOrder
+  isAutoClosed?: Prisma.SortOrder
+  remarks?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -435,12 +501,19 @@ export type EnumAttendanceStatusFieldUpdateOperationsInput = {
   set?: $Enums.AttendanceStatus
 }
 
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
+}
+
 export type AttendanceCreateWithoutEmployeeInput = {
   id?: string
   date: Date | string
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -451,6 +524,9 @@ export type AttendanceUncheckedCreateWithoutEmployeeInput = {
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -486,11 +562,14 @@ export type AttendanceScalarWhereInput = {
   OR?: Prisma.AttendanceScalarWhereInput[]
   NOT?: Prisma.AttendanceScalarWhereInput | Prisma.AttendanceScalarWhereInput[]
   id?: Prisma.UuidFilter<"Attendance"> | string
+  employeeId?: Prisma.UuidFilter<"Attendance"> | string
   date?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   checkIn?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   checkOut?: Prisma.DateTimeNullableFilter<"Attendance"> | Date | string | null
   status?: Prisma.EnumAttendanceStatusFilter<"Attendance"> | $Enums.AttendanceStatus
-  employeeId?: Prisma.UuidFilter<"Attendance"> | string
+  isManualLock?: Prisma.BoolFilter<"Attendance"> | boolean
+  isAutoClosed?: Prisma.BoolFilter<"Attendance"> | boolean
+  remarks?: Prisma.StringNullableFilter<"Attendance"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Attendance"> | Date | string
 }
@@ -501,6 +580,9 @@ export type AttendanceCreateManyEmployeeInput = {
   checkIn?: Date | string | null
   checkOut?: Date | string | null
   status?: $Enums.AttendanceStatus
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -511,6 +593,9 @@ export type AttendanceUpdateWithoutEmployeeInput = {
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -521,6 +606,9 @@ export type AttendanceUncheckedUpdateWithoutEmployeeInput = {
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -531,6 +619,9 @@ export type AttendanceUncheckedUpdateManyWithoutEmployeeInput = {
   checkIn?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   checkOut?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAttendanceStatusFieldUpdateOperationsInput | $Enums.AttendanceStatus
+  isManualLock?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isAutoClosed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  remarks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -539,11 +630,14 @@ export type AttendanceUncheckedUpdateManyWithoutEmployeeInput = {
 
 export type AttendanceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  employeeId?: boolean
   date?: boolean
   checkIn?: boolean
   checkOut?: boolean
   status?: boolean
-  employeeId?: boolean
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
@@ -551,11 +645,14 @@ export type AttendanceSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
 
 export type AttendanceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  employeeId?: boolean
   date?: boolean
   checkIn?: boolean
   checkOut?: boolean
   status?: boolean
-  employeeId?: boolean
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
@@ -563,11 +660,14 @@ export type AttendanceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
 
 export type AttendanceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  employeeId?: boolean
   date?: boolean
   checkIn?: boolean
   checkOut?: boolean
   status?: boolean
-  employeeId?: boolean
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
@@ -575,16 +675,19 @@ export type AttendanceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
 
 export type AttendanceSelectScalar = {
   id?: boolean
+  employeeId?: boolean
   date?: boolean
   checkIn?: boolean
   checkOut?: boolean
   status?: boolean
-  employeeId?: boolean
+  isManualLock?: boolean
+  isAutoClosed?: boolean
+  remarks?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AttendanceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "date" | "checkIn" | "checkOut" | "status" | "employeeId" | "createdAt" | "updatedAt", ExtArgs["result"]["attendance"]>
+export type AttendanceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "employeeId" | "date" | "checkIn" | "checkOut" | "status" | "isManualLock" | "isAutoClosed" | "remarks" | "createdAt" | "updatedAt", ExtArgs["result"]["attendance"]>
 export type AttendanceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
 }
@@ -602,11 +705,14 @@ export type $AttendancePayload<ExtArgs extends runtime.Types.Extensions.Internal
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    employeeId: string
     date: Date
     checkIn: Date | null
     checkOut: Date | null
     status: $Enums.AttendanceStatus
-    employeeId: string
+    isManualLock: boolean
+    isAutoClosed: boolean
+    remarks: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["attendance"]>
@@ -1034,11 +1140,14 @@ export interface Prisma__AttendanceClient<T, Null = never, ExtArgs extends runti
  */
 export interface AttendanceFieldRefs {
   readonly id: Prisma.FieldRef<"Attendance", 'String'>
+  readonly employeeId: Prisma.FieldRef<"Attendance", 'String'>
   readonly date: Prisma.FieldRef<"Attendance", 'DateTime'>
   readonly checkIn: Prisma.FieldRef<"Attendance", 'DateTime'>
   readonly checkOut: Prisma.FieldRef<"Attendance", 'DateTime'>
   readonly status: Prisma.FieldRef<"Attendance", 'AttendanceStatus'>
-  readonly employeeId: Prisma.FieldRef<"Attendance", 'String'>
+  readonly isManualLock: Prisma.FieldRef<"Attendance", 'Boolean'>
+  readonly isAutoClosed: Prisma.FieldRef<"Attendance", 'Boolean'>
+  readonly remarks: Prisma.FieldRef<"Attendance", 'String'>
   readonly createdAt: Prisma.FieldRef<"Attendance", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Attendance", 'DateTime'>
 }

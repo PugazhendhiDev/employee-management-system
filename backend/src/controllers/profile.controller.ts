@@ -4,6 +4,7 @@ import {
   getMyProfile,
   updateMyProfile,
   updateMyPassword,
+  updateMyPreferences,
 } from '../services/profile.service.ts';
 
 export async function fetchProfile(req: Request, res: Response): Promise<void> {
@@ -16,6 +17,14 @@ export async function editProfile(req: Request, res: Response): Promise<void> {
   res.status(200).json({
     message: 'Profile updated successfully.',
     profile,
+  });
+}
+
+export async function editPreferences(req: Request, res: Response): Promise<void> {
+  const preferences = await updateMyPreferences(req.user!.userId, req.body);
+  res.status(200).json({
+    message: 'Display preferences updated successfully.',
+    preferences,
   });
 }
 

@@ -53,6 +53,7 @@ export const AnyNull = runtime.AnyNull
 export const ModelName = {
   User: 'User',
   Department: 'Department',
+  Shift: 'Shift',
   Employee: 'Employee',
   Attendance: 'Attendance',
   Leave: 'Leave'
@@ -80,6 +81,8 @@ export const UserScalarFieldEnum = {
   email: 'email',
   passwordHash: 'passwordHash',
   role: 'role',
+  displayTimezoneMode: 'displayTimezoneMode',
+  displayTimezone: 'displayTimezone',
   lastLogin: 'lastLogin',
   lastLogout: 'lastLogout',
   createdAt: 'createdAt',
@@ -100,6 +103,21 @@ export const DepartmentScalarFieldEnum = {
 export type DepartmentScalarFieldEnum = (typeof DepartmentScalarFieldEnum)[keyof typeof DepartmentScalarFieldEnum]
 
 
+export const ShiftScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  timeZone: 'timeZone',
+  startMinutes: 'startMinutes',
+  graceMinutes: 'graceMinutes',
+  endMinutes: 'endMinutes',
+  halfDayHours: 'halfDayHours',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ShiftScalarFieldEnum = (typeof ShiftScalarFieldEnum)[keyof typeof ShiftScalarFieldEnum]
+
+
 export const EmployeeScalarFieldEnum = {
   id: 'id',
   firstName: 'firstName',
@@ -110,6 +128,8 @@ export const EmployeeScalarFieldEnum = {
   salary: 'salary',
   joiningDate: 'joiningDate',
   status: 'status',
+  timezone: 'timezone',
+  shiftId: 'shiftId',
   departmentId: 'departmentId',
   userId: 'userId',
   createdAt: 'createdAt',
@@ -121,11 +141,14 @@ export type EmployeeScalarFieldEnum = (typeof EmployeeScalarFieldEnum)[keyof typ
 
 export const AttendanceScalarFieldEnum = {
   id: 'id',
+  employeeId: 'employeeId',
   date: 'date',
   checkIn: 'checkIn',
   checkOut: 'checkOut',
   status: 'status',
-  employeeId: 'employeeId',
+  isManualLock: 'isManualLock',
+  isAutoClosed: 'isAutoClosed',
+  remarks: 'remarks',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

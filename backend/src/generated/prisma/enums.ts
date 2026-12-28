@@ -17,6 +17,14 @@ export const Role = {
 export type Role = (typeof Role)[keyof typeof Role]
 
 
+export const DisplayTimezoneMode = {
+  auto: 'auto',
+  manual: 'manual'
+} as const
+
+export type DisplayTimezoneMode = (typeof DisplayTimezoneMode)[keyof typeof DisplayTimezoneMode]
+
+
 export const EmployeeStatus = {
   Active: 'Active',
   Inactive: 'Inactive'

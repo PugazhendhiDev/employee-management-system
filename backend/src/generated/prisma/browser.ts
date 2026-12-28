@@ -28,6 +28,11 @@ export type User = Prisma.UserModel
  */
 export type Department = Prisma.DepartmentModel
 /**
+ * Model Shift
+ * 
+ */
+export type Shift = Prisma.ShiftModel
+/**
  * Model Employee
  * 
  */

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AppError } from '../utils/AppError.ts';
+import { EmployeeStatus } from '../generated/prisma/client.ts';
 import {
   getAllEmployees,
   getEmployeeById,
@@ -7,6 +8,8 @@ import {
   updateEmployee,
   deactivateEmployee,
 } from '../services/employee.service.ts';
+
+const VALID_STATUSES = new Set<string>(Object.values(EmployeeStatus));
 
 export async function getEmployees(req: Request, res: Response): Promise<void> {
   const includeInactive = req.query.includeInactive === 'true';
@@ -51,6 +54,10 @@ export async function editEmployee(
   req: Request<{ id: string }>,
   res: Response
 ): Promise<void> {
+  if (req.body.status !== undefined && !VALID_STATUSES.has(req.body.status)) {
+    throw new AppError('Invalid employee status.', 400);
+  }
+
   const employee = await updateEmployee(req.params.id, req.body);
   res.status(200).json({ employee });
 }

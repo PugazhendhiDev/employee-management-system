@@ -4,6 +4,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { AppError } from "./utils/AppError.ts";
 
+import { runAttendanceReconciliation } from './jobs/attendance-reconcile.job.ts';
+
 import authRoute from "./routes/auth.routes.ts";
 import departmentRoute from "./routes/department.routes.ts";
 import employeeRoute from './routes/employee.routes.ts';
@@ -22,11 +24,22 @@ const allowedOrigins: string[] = [
 ];
 
 app.use(cors({
-    origin: allowedOrigins,
-    credentials: true
+  origin: allowedOrigins,
+  credentials: true
 }));
 
 app.use(cookieParser());
+
+const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+setInterval(() => {
+  runAttendanceReconciliation()
+    .then((summary) => {
+      console.log('Attendance reconciliation:', summary);
+    })
+    .catch((err) => {
+      console.error('Attendance reconciliation failed:', err);
+    });
+}, SWEEP_INTERVAL_MS);
 
 app.use("/auth", authRoute);
 app.use("/departments", departmentRoute);
@@ -47,5 +60,5 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 });
 
 app.listen(PORT, () => {
-    console.log(`Server running on port: ${PORT}`)
+  console.log(`Server running on port: ${PORT}`)
 });

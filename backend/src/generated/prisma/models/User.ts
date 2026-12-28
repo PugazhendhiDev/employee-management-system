@@ -30,6 +30,8 @@ export type UserMinAggregateOutputType = {
   email: string | null
   passwordHash: string | null
   role: $Enums.Role | null
+  displayTimezoneMode: $Enums.DisplayTimezoneMode | null
+  displayTimezone: string | null
   lastLogin: Date | null
   lastLogout: Date | null
   createdAt: Date | null
@@ -42,6 +44,8 @@ export type UserMaxAggregateOutputType = {
   email: string | null
   passwordHash: string | null
   role: $Enums.Role | null
+  displayTimezoneMode: $Enums.DisplayTimezoneMode | null
+  displayTimezone: string | null
   lastLogin: Date | null
   lastLogout: Date | null
   createdAt: Date | null
@@ -54,6 +58,8 @@ export type UserCountAggregateOutputType = {
   email: number
   passwordHash: number
   role: number
+  displayTimezoneMode: number
+  displayTimezone: number
   lastLogin: number
   lastLogout: number
   createdAt: number
@@ -68,6 +74,8 @@ export type UserMinAggregateInputType = {
   email?: true
   passwordHash?: true
   role?: true
+  displayTimezoneMode?: true
+  displayTimezone?: true
   lastLogin?: true
   lastLogout?: true
   createdAt?: true
@@ -80,6 +88,8 @@ export type UserMaxAggregateInputType = {
   email?: true
   passwordHash?: true
   role?: true
+  displayTimezoneMode?: true
+  displayTimezone?: true
   lastLogin?: true
   lastLogout?: true
   createdAt?: true
@@ -92,6 +102,8 @@ export type UserCountAggregateInputType = {
   email?: true
   passwordHash?: true
   role?: true
+  displayTimezoneMode?: true
+  displayTimezone?: true
   lastLogin?: true
   lastLogout?: true
   createdAt?: true
@@ -177,6 +189,8 @@ export type UserGroupByOutputType = {
   email: string
   passwordHash: string
   role: $Enums.Role
+  displayTimezoneMode: $Enums.DisplayTimezoneMode
+  displayTimezone: string
   lastLogin: Date | null
   lastLogout: Date | null
   createdAt: Date
@@ -210,6 +224,8 @@ export type UserWhereInput = {
   email?: Prisma.StringFilter<"User"> | string
   passwordHash?: Prisma.StringFilter<"User"> | string
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFilter<"User"> | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFilter<"User"> | string
   lastLogin?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lastLogout?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -223,6 +239,8 @@ export type UserOrderByWithRelationInput = {
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  displayTimezoneMode?: Prisma.SortOrder
+  displayTimezone?: Prisma.SortOrder
   lastLogin?: Prisma.SortOrderInput | Prisma.SortOrder
   lastLogout?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -239,6 +257,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"User"> | string
   passwordHash?: Prisma.StringFilter<"User"> | string
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFilter<"User"> | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFilter<"User"> | string
   lastLogin?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   lastLogout?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
@@ -252,6 +272,8 @@ export type UserOrderByWithAggregationInput = {
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  displayTimezoneMode?: Prisma.SortOrder
+  displayTimezone?: Prisma.SortOrder
   lastLogin?: Prisma.SortOrderInput | Prisma.SortOrder
   lastLogout?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -270,6 +292,8 @@ export type UserScalarWhereWithAggregatesInput = {
   email?: Prisma.StringWithAggregatesFilter<"User"> | string
   passwordHash?: Prisma.StringWithAggregatesFilter<"User"> | string
   role?: Prisma.EnumRoleWithAggregatesFilter<"User"> | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeWithAggregatesFilter<"User"> | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringWithAggregatesFilter<"User"> | string
   lastLogin?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   lastLogout?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
@@ -282,6 +306,8 @@ export type UserCreateInput = {
   email: string
   passwordHash: string
   role?: $Enums.Role
+  displayTimezoneMode?: $Enums.DisplayTimezoneMode
+  displayTimezone?: string
   lastLogin?: Date | string | null
   lastLogout?: Date | string | null
   createdAt?: Date | string
@@ -295,6 +321,8 @@ export type UserUncheckedCreateInput = {
   email: string
   passwordHash: string
   role?: $Enums.Role
+  displayTimezoneMode?: $Enums.DisplayTimezoneMode
+  displayTimezone?: string
   lastLogin?: Date | string | null
   lastLogout?: Date | string | null
   createdAt?: Date | string
@@ -308,6 +336,8 @@ export type UserUpdateInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -321,6 +351,8 @@ export type UserUncheckedUpdateInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -334,6 +366,8 @@ export type UserCreateManyInput = {
   email: string
   passwordHash: string
   role?: $Enums.Role
+  displayTimezoneMode?: $Enums.DisplayTimezoneMode
+  displayTimezone?: string
   lastLogin?: Date | string | null
   lastLogout?: Date | string | null
   createdAt?: Date | string
@@ -346,6 +380,8 @@ export type UserUpdateManyMutationInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -358,6 +394,8 @@ export type UserUncheckedUpdateManyInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -370,6 +408,8 @@ export type UserCountOrderByAggregateInput = {
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  displayTimezoneMode?: Prisma.SortOrder
+  displayTimezone?: Prisma.SortOrder
   lastLogin?: Prisma.SortOrder
   lastLogout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -382,6 +422,8 @@ export type UserMaxOrderByAggregateInput = {
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  displayTimezoneMode?: Prisma.SortOrder
+  displayTimezone?: Prisma.SortOrder
   lastLogin?: Prisma.SortOrder
   lastLogout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -394,6 +436,8 @@ export type UserMinOrderByAggregateInput = {
   email?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  displayTimezoneMode?: Prisma.SortOrder
+  displayTimezone?: Prisma.SortOrder
   lastLogin?: Prisma.SortOrder
   lastLogout?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -411,6 +455,10 @@ export type StringFieldUpdateOperationsInput = {
 
 export type EnumRoleFieldUpdateOperationsInput = {
   set?: $Enums.Role
+}
+
+export type EnumDisplayTimezoneModeFieldUpdateOperationsInput = {
+  set?: $Enums.DisplayTimezoneMode
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
@@ -443,6 +491,8 @@ export type UserCreateWithoutEmployeeInput = {
   email: string
   passwordHash: string
   role?: $Enums.Role
+  displayTimezoneMode?: $Enums.DisplayTimezoneMode
+  displayTimezone?: string
   lastLogin?: Date | string | null
   lastLogout?: Date | string | null
   createdAt?: Date | string
@@ -455,6 +505,8 @@ export type UserUncheckedCreateWithoutEmployeeInput = {
   email: string
   passwordHash: string
   role?: $Enums.Role
+  displayTimezoneMode?: $Enums.DisplayTimezoneMode
+  displayTimezone?: string
   lastLogin?: Date | string | null
   lastLogout?: Date | string | null
   createdAt?: Date | string
@@ -483,6 +535,8 @@ export type UserUpdateWithoutEmployeeInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -495,6 +549,8 @@ export type UserUncheckedUpdateWithoutEmployeeInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  displayTimezoneMode?: Prisma.EnumDisplayTimezoneModeFieldUpdateOperationsInput | $Enums.DisplayTimezoneMode
+  displayTimezone?: Prisma.StringFieldUpdateOperationsInput | string
   lastLogin?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   lastLogout?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -509,6 +565,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   email?: boolean
   passwordHash?: boolean
   role?: boolean
+  displayTimezoneMode?: boolean
+  displayTimezone?: boolean
   lastLogin?: boolean
   lastLogout?: boolean
   createdAt?: boolean
@@ -522,6 +580,8 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   email?: boolean
   passwordHash?: boolean
   role?: boolean
+  displayTimezoneMode?: boolean
+  displayTimezone?: boolean
   lastLogin?: boolean
   lastLogout?: boolean
   createdAt?: boolean
@@ -534,6 +594,8 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   email?: boolean
   passwordHash?: boolean
   role?: boolean
+  displayTimezoneMode?: boolean
+  displayTimezone?: boolean
   lastLogin?: boolean
   lastLogout?: boolean
   createdAt?: boolean
@@ -546,13 +608,15 @@ export type UserSelectScalar = {
   email?: boolean
   passwordHash?: boolean
   role?: boolean
+  displayTimezoneMode?: boolean
+  displayTimezone?: boolean
   lastLogin?: boolean
   lastLogout?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "passwordHash" | "role" | "lastLogin" | "lastLogout" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "passwordHash" | "role" | "displayTimezoneMode" | "displayTimezone" | "lastLogin" | "lastLogout" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.User$employeeArgs<ExtArgs>
 }
@@ -570,6 +634,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     email: string
     passwordHash: string
     role: $Enums.Role
+    displayTimezoneMode: $Enums.DisplayTimezoneMode
+    displayTimezone: string
     lastLogin: Date | null
     lastLogout: Date | null
     createdAt: Date
@@ -1003,6 +1069,8 @@ export interface UserFieldRefs {
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly passwordHash: Prisma.FieldRef<"User", 'String'>
   readonly role: Prisma.FieldRef<"User", 'Role'>
+  readonly displayTimezoneMode: Prisma.FieldRef<"User", 'DisplayTimezoneMode'>
+  readonly displayTimezone: Prisma.FieldRef<"User", 'String'>
   readonly lastLogin: Prisma.FieldRef<"User", 'DateTime'>
   readonly lastLogout: Prisma.FieldRef<"User", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>

@@ -15,6 +15,7 @@ router.get("/", verifyToken, authorizeRoles("Admin"), getEmployees);
 router.get("/:id", verifyToken, authorizeRoles("Admin"), getEmployee);
 router.post("/", verifyToken, authorizeRoles("Admin"), addEmployee);
 router.put("/:id", verifyToken, authorizeRoles("Admin"), editEmployee);
+router.patch("/:id", verifyToken, authorizeRoles("Admin"), editEmployee);
 router.delete("/:id", verifyToken, authorizeRoles("Admin"), removeEmployee);
 
 export default router;

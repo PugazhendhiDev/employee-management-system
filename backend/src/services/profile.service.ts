@@ -9,6 +9,22 @@ interface UpdateProfileInput {
   phone?: string;
 }
 
+export type DisplayTimezoneMode = 'auto' | 'manual';
+
+export interface UpdatePreferencesInput {
+  displayTimezoneMode?: DisplayTimezoneMode;
+  displayTimezone: string;
+}
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getMyProfile(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -22,6 +38,16 @@ export async function getMyProfile(userId: string) {
       employee: {
         include: {
           department: { select: { id: true, name: true } },
+          shift: {
+            select: {
+              id: true,
+              name: true,
+              timeZone: true,
+              startMinutes: true,
+              endMinutes: true,
+              graceMinutes: true,
+            },
+          },
         },
       },
     },
@@ -71,6 +97,33 @@ export async function updateMyProfile(userId: string, data: UpdateProfileInput) 
   });
 
   return getMyProfile(userId);
+}
+
+export async function updateMyPreferences(
+  userId: string,
+  data: UpdatePreferencesInput
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+
+  if (!user) {
+    throw new AppError('User not found.', 404);
+  }
+
+  const mode: DisplayTimezoneMode =
+    data.displayTimezoneMode === 'manual' ? 'manual' : 'auto';
+  const displayTimezone = data.displayTimezone?.trim();
+
+  if (!displayTimezone || !isValidTimeZone(displayTimezone)) {
+    throw new AppError('Invalid IANA timezone.', 400);
+  }
+
+  return {
+    displayTimezoneMode: mode,
+    displayTimezone,
+  };
 }
 
 export async function updateMyPassword(

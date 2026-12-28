@@ -40,7 +40,7 @@ export async function clockOut(req: Request, res: Response): Promise<void> {
 }
 
 export async function markAttendance(req: Request, res: Response): Promise<void> {
-  const { employeeId, date, checkIn, checkOut, status } = req.body;
+  const { employeeId, date, checkIn, checkOut, status, lockStatus, isManualLock } = req.body;
 
   if (!employeeId || !date || !status) {
     throw new AppError('Employee ID, date, and status are required.', 400);
@@ -53,12 +53,40 @@ export async function markAttendance(req: Request, res: Response): Promise<void>
     );
   }
 
+  const now = new Date();
+  const todayUtcStr = now.toISOString().slice(0, 10);
+  const requestedDateStr = String(date).slice(0, 10);
+
+  if (requestedDateStr !== todayUtcStr) {
+    throw new AppError('Manual attendance overrides are only allowed for today.', 400);
+  }
+
+  const parsedCheckIn = checkIn ? new Date(checkIn) : undefined;
+  const parsedCheckOut = checkOut ? new Date(checkOut) : undefined;
+
+  if (parsedCheckIn && Number.isNaN(parsedCheckIn.getTime())) {
+    throw new AppError('Invalid check-in timestamp.', 400);
+  }
+
+  if (parsedCheckOut && Number.isNaN(parsedCheckOut.getTime())) {
+    throw new AppError('Invalid check-out timestamp.', 400);
+  }
+
+  if (parsedCheckIn && parsedCheckIn > now) {
+    throw new AppError('Check-in time cannot be in the future.', 400);
+  }
+
+  if (parsedCheckOut && parsedCheckOut > now) {
+    throw new AppError('Check-out time cannot be in the future.', 400);
+  }
+
   const record = await upsertManualAttendance({
     employeeId,
-    date,
-    checkIn,
-    checkOut,
+    date: todayUtcStr,
+    checkIn: parsedCheckIn,
+    checkOut: parsedCheckOut,
     status,
+    isManualLock: Boolean(lockStatus ?? isManualLock),
   });
 
   res.status(200).json({

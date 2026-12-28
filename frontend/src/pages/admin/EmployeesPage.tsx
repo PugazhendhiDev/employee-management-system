@@ -2,10 +2,17 @@ import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+import { TIMEZONE_OPTIONS } from "../../utils/attendance-time";
 
 interface Department {
     id: string;
     name: string;
+}
+
+interface Shift {
+    id: string;
+    name: string;
+    timeZone: string;
 }
 
 interface Employee {
@@ -18,6 +25,13 @@ interface Employee {
     salary: string | null;
     joiningDate: string;
     status: "Active" | "Inactive";
+    timezone: string;
+    shiftId?: string | null;
+    shift?: {
+        id: string;
+        name: string;
+        timeZone: string;
+    } | null;
     department: {
         id: string;
         name: string;
@@ -27,10 +41,24 @@ interface Employee {
 export default function EmployeesPage() {
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
+    const [shifts, setShifts] = useState<Shift[]>([]);
     const [includeInactive, setIncludeInactive] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [showForm, setShowForm] = useState<boolean>(false);
+
+    const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+    const [savingEdit, setSavingEdit] = useState<boolean>(false);
+    const [editForm, setEditForm] = useState({
+        firstName: "",
+        lastName: "",
+        phone: "",
+        designation: "",
+        departmentId: "",
+        timezone: "Asia/Kolkata",
+        shiftId: "",
+        status: "Active" as "Active" | "Inactive",
+    });
 
     const [formData, setFormData] = useState({
         firstName: "",
@@ -42,6 +70,8 @@ export default function EmployeesPage() {
         salary: "",
         joiningDate: "",
         departmentId: "",
+        timezone: "Asia/Kolkata",
+        shiftId: "",
     });
 
     const fetchEmployees = async () => {
@@ -67,18 +97,38 @@ export default function EmployeesPage() {
         }
     };
 
+    const fetchShifts = async () => {
+        try {
+            const shiftRes = await api.get("/shifts");
+            setShifts(shiftRes.data.shifts ?? []);
+        } catch {
+        }
+    };
+
     useEffect(() => {
         fetchEmployees();
     }, [includeInactive]);
 
     useEffect(() => {
         fetchDepartments();
+        fetchShifts();
     }, []);
 
     const handleChange = (
         e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
     ) => {
         const { name, value } = e.target;
+
+        if (name === "shiftId") {
+            const selectedShift = shifts.find((s) => s.id === value);
+            setFormData((prev) => ({
+                ...prev,
+                shiftId: value,
+                timezone: selectedShift?.timeZone || prev.timezone,
+            }));
+            return;
+        }
+
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
@@ -90,6 +140,7 @@ export default function EmployeesPage() {
             await api.post("/employees", {
                 ...formData,
                 salary: formData.salary ? Number(formData.salary) : undefined,
+                shiftId: formData.shiftId || undefined,
             });
 
             toast.success("Employee and user account created!");
@@ -103,6 +154,8 @@ export default function EmployeesPage() {
                 salary: "",
                 joiningDate: "",
                 departmentId: "",
+                timezone: "Asia/Kolkata",
+                shiftId: "",
             });
             setShowForm(false);
             fetchEmployees();
@@ -116,6 +169,70 @@ export default function EmployeesPage() {
             }
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const openEditModal = (emp: Employee) => {
+        setEditingEmployee(emp);
+        setEditForm({
+            firstName: emp.firstName,
+            lastName: emp.lastName,
+            phone: emp.phone ?? "",
+            designation: emp.designation,
+            departmentId: emp.department?.id ?? "",
+            timezone: emp.shift?.timeZone ?? emp.timezone ?? "Asia/Kolkata",
+            shiftId: emp.shiftId ?? emp.shift?.id ?? "",
+            status: emp.status,
+        });
+    };
+
+    const handleEditChange = (
+        e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    ) => {
+        const { name, value } = e.target;
+
+        if (name === "shiftId") {
+            const selectedShift = shifts.find((s) => s.id === value);
+            setEditForm((prev) => ({
+                ...prev,
+                shiftId: value,
+                timezone: selectedShift?.timeZone || prev.timezone,
+            }));
+            return;
+        }
+
+        setEditForm((prev) => ({ ...prev, [name]: value }));
+    };
+
+    const handleEditSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        if (!editingEmployee) return;
+
+        try {
+            setSavingEdit(true);
+            await api.patch(`/employees/${editingEmployee.id}`, {
+                firstName: editForm.firstName,
+                lastName: editForm.lastName,
+                phone: editForm.phone || null,
+                designation: editForm.designation,
+                departmentId: editForm.departmentId,
+                timezone: editForm.timezone,
+                shiftId: editForm.shiftId || null,
+                status: editForm.status,
+                reconcileFutureOnly: true,
+            });
+
+            toast.success("Employee shift & timezone updated.");
+            setEditingEmployee(null);
+            fetchEmployees();
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                toast.error(
+                    error.response?.data?.message || "Failed to update employee."
+                );
+            }
+        } finally {
+            setSavingEdit(false);
         }
     };
 
@@ -141,7 +258,7 @@ export default function EmployeesPage() {
 
     return (
         <div className="space-y-6">
-            <ToastContainer/>
+            <ToastContainer />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                     <input
@@ -265,6 +382,46 @@ export default function EmployeesPage() {
 
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Shift Timezone *
+                            </label>
+                            <select
+                                name="timezone"
+                                required
+                                value={formData.timezone}
+                                onChange={handleChange}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                            >
+                                {TIMEZONE_OPTIONS.map((tz) => (
+                                    <option key={tz.value} value={tz.value}>
+                                        {tz.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {shifts.length > 0 && (
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Shift Policy
+                                </label>
+                                <select
+                                    name="shiftId"
+                                    value={formData.shiftId}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="">Default from Timezone</option>
+                                    {shifts.map((shift) => (
+                                        <option key={shift.id} value={shift.id}>
+                                            {shift.name} ({shift.timeZone})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
                                 Phone
                             </label>
                             <input
@@ -331,6 +488,7 @@ export default function EmployeesPage() {
                                     <th className="py-3 px-6">Email</th>
                                     <th className="py-3 px-6">Department</th>
                                     <th className="py-3 px-6">Designation</th>
+                                    <th className="py-3 px-6">Shift / TZ</th>
                                     <th className="py-3 px-6">Status</th>
                                     <th className="py-3 px-6 text-right">Actions</th>
                                 </tr>
@@ -348,17 +506,33 @@ export default function EmployeesPage() {
                                         <td className="py-3.5 px-6 text-slate-700">
                                             {emp.designation}
                                         </td>
+                                        <td className="py-3.5 px-6 text-slate-600">
+                                            <div className="font-medium text-slate-800">
+                                                {emp.shift?.name ?? "Default"}
+                                            </div>
+                                            <div className="text-xs text-slate-400">
+                                                {emp.shift?.timeZone ?? emp.timezone}
+                                            </div>
+                                        </td>
                                         <td className="py-3.5 px-6">
                                             <span
-                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${emp.status === "Active"
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                                    emp.status === "Active"
                                                         ? "bg-emerald-100 text-emerald-700"
                                                         : "bg-slate-200 text-slate-600"
-                                                    }`}
+                                                }`}
                                             >
                                                 {emp.status}
                                             </span>
                                         </td>
-                                        <td className="py-3.5 px-6 text-right">
+                                        <td className="py-3.5 px-6 text-right space-x-3 whitespace-nowrap">
+                                            <button
+                                                type="button"
+                                                onClick={() => openEditModal(emp)}
+                                                className="text-blue-600 hover:underline font-medium cursor-pointer"
+                                            >
+                                                Edit
+                                            </button>
                                             {emp.status === "Active" && (
                                                 <button
                                                     type="button"
@@ -376,6 +550,174 @@ export default function EmployeesPage() {
                     </div>
                 )}
             </div>
+
+            {editingEmployee && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <form
+                        onSubmit={handleEditSubmit}
+                        className="w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-xl p-6 space-y-4"
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                            <div>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    Edit {editingEmployee.firstName} {editingEmployee.lastName}
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                    {editingEmployee.email}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setEditingEmployee(null)}
+                                className="text-sm text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    First Name *
+                                </label>
+                                <input
+                                    name="firstName"
+                                    required
+                                    value={editForm.firstName}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Last Name *
+                                </label>
+                                <input
+                                    name="lastName"
+                                    required
+                                    value={editForm.lastName}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Department *
+                                </label>
+                                <select
+                                    name="departmentId"
+                                    required
+                                    value={editForm.departmentId}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    {departments.map((dept) => (
+                                        <option key={dept.id} value={dept.id}>
+                                            {dept.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Designation *
+                                </label>
+                                <input
+                                    name="designation"
+                                    required
+                                    value={editForm.designation}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+                            {shifts.length > 0 && (
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                                        Shift Policy
+                                    </label>
+                                    <select
+                                        name="shiftId"
+                                        value={editForm.shiftId}
+                                        onChange={handleEditChange}
+                                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                    >
+                                        <option value="">Default from Timezone</option>
+                                        {shifts.map((shift) => (
+                                            <option key={shift.id} value={shift.id}>
+                                                {shift.name} ({shift.timeZone})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Shift / Fallback Timezone *
+                                </label>
+                                <select
+                                    name="timezone"
+                                    required
+                                    value={editForm.timezone}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    {TIMEZONE_OPTIONS.map((tz) => (
+                                        <option key={tz.value} value={tz.value}>
+                                            {tz.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Phone
+                                </label>
+                                <input
+                                    name="phone"
+                                    value={editForm.phone}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Status
+                                </label>
+                                <select
+                                    name="status"
+                                    value={editForm.status}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <p className="text-xs text-slate-500">
+                            Changes apply to future attendance evaluations; locked history is preserved.
+                        </p>
+
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setEditingEmployee(null)}
+                                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingEdit}
+                                className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg cursor-pointer"
+                            >
+                                {savingEdit ? "Saving..." : "Save Changes"}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </div>
     );
 }

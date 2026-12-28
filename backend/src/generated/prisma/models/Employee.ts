@@ -44,6 +44,8 @@ export type EmployeeMinAggregateOutputType = {
   salary: runtime.Decimal | null
   joiningDate: Date | null
   status: $Enums.EmployeeStatus | null
+  timezone: string | null
+  shiftId: string | null
   departmentId: string | null
   userId: string | null
   createdAt: Date | null
@@ -60,6 +62,8 @@ export type EmployeeMaxAggregateOutputType = {
   salary: runtime.Decimal | null
   joiningDate: Date | null
   status: $Enums.EmployeeStatus | null
+  timezone: string | null
+  shiftId: string | null
   departmentId: string | null
   userId: string | null
   createdAt: Date | null
@@ -76,6 +80,8 @@ export type EmployeeCountAggregateOutputType = {
   salary: number
   joiningDate: number
   status: number
+  timezone: number
+  shiftId: number
   departmentId: number
   userId: number
   createdAt: number
@@ -102,6 +108,8 @@ export type EmployeeMinAggregateInputType = {
   salary?: true
   joiningDate?: true
   status?: true
+  timezone?: true
+  shiftId?: true
   departmentId?: true
   userId?: true
   createdAt?: true
@@ -118,6 +126,8 @@ export type EmployeeMaxAggregateInputType = {
   salary?: true
   joiningDate?: true
   status?: true
+  timezone?: true
+  shiftId?: true
   departmentId?: true
   userId?: true
   createdAt?: true
@@ -134,6 +144,8 @@ export type EmployeeCountAggregateInputType = {
   salary?: true
   joiningDate?: true
   status?: true
+  timezone?: true
+  shiftId?: true
   departmentId?: true
   userId?: true
   createdAt?: true
@@ -237,6 +249,8 @@ export type EmployeeGroupByOutputType = {
   salary: runtime.Decimal | null
   joiningDate: Date
   status: $Enums.EmployeeStatus
+  timezone: string
+  shiftId: string | null
   departmentId: string
   userId: string | null
   createdAt: Date
@@ -276,10 +290,13 @@ export type EmployeeWhereInput = {
   salary?: Prisma.DecimalNullableFilter<"Employee"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFilter<"Employee"> | Date | string
   status?: Prisma.EnumEmployeeStatusFilter<"Employee"> | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFilter<"Employee"> | string
+  shiftId?: Prisma.UuidNullableFilter<"Employee"> | string | null
   departmentId?: Prisma.UuidFilter<"Employee"> | string
   userId?: Prisma.UuidNullableFilter<"Employee"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
+  shift?: Prisma.XOR<Prisma.ShiftNullableScalarRelationFilter, Prisma.ShiftWhereInput> | null
   department?: Prisma.XOR<Prisma.DepartmentScalarRelationFilter, Prisma.DepartmentWhereInput>
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   attendances?: Prisma.AttendanceListRelationFilter
@@ -296,10 +313,13 @@ export type EmployeeOrderByWithRelationInput = {
   salary?: Prisma.SortOrderInput | Prisma.SortOrder
   joiningDate?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  shiftId?: Prisma.SortOrderInput | Prisma.SortOrder
   departmentId?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shift?: Prisma.ShiftOrderByWithRelationInput
   department?: Prisma.DepartmentOrderByWithRelationInput
   user?: Prisma.UserOrderByWithRelationInput
   attendances?: Prisma.AttendanceOrderByRelationAggregateInput
@@ -320,9 +340,12 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   salary?: Prisma.DecimalNullableFilter<"Employee"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFilter<"Employee"> | Date | string
   status?: Prisma.EnumEmployeeStatusFilter<"Employee"> | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFilter<"Employee"> | string
+  shiftId?: Prisma.UuidNullableFilter<"Employee"> | string | null
   departmentId?: Prisma.UuidFilter<"Employee"> | string
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
+  shift?: Prisma.XOR<Prisma.ShiftNullableScalarRelationFilter, Prisma.ShiftWhereInput> | null
   department?: Prisma.XOR<Prisma.DepartmentScalarRelationFilter, Prisma.DepartmentWhereInput>
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
   attendances?: Prisma.AttendanceListRelationFilter
@@ -339,6 +362,8 @@ export type EmployeeOrderByWithAggregationInput = {
   salary?: Prisma.SortOrderInput | Prisma.SortOrder
   joiningDate?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  shiftId?: Prisma.SortOrderInput | Prisma.SortOrder
   departmentId?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -363,6 +388,8 @@ export type EmployeeScalarWhereWithAggregatesInput = {
   salary?: Prisma.DecimalNullableWithAggregatesFilter<"Employee"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeWithAggregatesFilter<"Employee"> | Date | string
   status?: Prisma.EnumEmployeeStatusWithAggregatesFilter<"Employee"> | $Enums.EmployeeStatus
+  timezone?: Prisma.StringWithAggregatesFilter<"Employee"> | string
+  shiftId?: Prisma.UuidNullableWithAggregatesFilter<"Employee"> | string | null
   departmentId?: Prisma.UuidWithAggregatesFilter<"Employee"> | string
   userId?: Prisma.UuidNullableWithAggregatesFilter<"Employee"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Employee"> | Date | string
@@ -379,8 +406,10 @@ export type EmployeeCreateInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  shift?: Prisma.ShiftCreateNestedOneWithoutEmployeesInput
   department: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   attendances?: Prisma.AttendanceCreateNestedManyWithoutEmployeeInput
@@ -397,6 +426,8 @@ export type EmployeeUncheckedCreateInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   departmentId: string
   userId?: string | null
   createdAt?: Date | string
@@ -415,8 +446,10 @@ export type EmployeeUpdateInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shift?: Prisma.ShiftUpdateOneWithoutEmployeesNestedInput
   department?: Prisma.DepartmentUpdateOneRequiredWithoutEmployeesNestedInput
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   attendances?: Prisma.AttendanceUpdateManyWithoutEmployeeNestedInput
@@ -433,6 +466,8 @@ export type EmployeeUncheckedUpdateInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -451,6 +486,8 @@ export type EmployeeCreateManyInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   departmentId: string
   userId?: string | null
   createdAt?: Date | string
@@ -467,6 +504,7 @@ export type EmployeeUpdateManyMutationInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -481,6 +519,8 @@ export type EmployeeUncheckedUpdateManyInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -512,6 +552,8 @@ export type EmployeeCountOrderByAggregateInput = {
   salary?: Prisma.SortOrder
   joiningDate?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  shiftId?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -532,6 +574,8 @@ export type EmployeeMaxOrderByAggregateInput = {
   salary?: Prisma.SortOrder
   joiningDate?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  shiftId?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -548,6 +592,8 @@ export type EmployeeMinOrderByAggregateInput = {
   salary?: Prisma.SortOrder
   joiningDate?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  timezone?: Prisma.SortOrder
+  shiftId?: Prisma.SortOrder
   departmentId?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -637,6 +683,48 @@ export type EmployeeUncheckedUpdateManyWithoutDepartmentNestedInput = {
   deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
 }
 
+export type EmployeeCreateNestedManyWithoutShiftInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput> | Prisma.EmployeeCreateWithoutShiftInput[] | Prisma.EmployeeUncheckedCreateWithoutShiftInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutShiftInput | Prisma.EmployeeCreateOrConnectWithoutShiftInput[]
+  createMany?: Prisma.EmployeeCreateManyShiftInputEnvelope
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+}
+
+export type EmployeeUncheckedCreateNestedManyWithoutShiftInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput> | Prisma.EmployeeCreateWithoutShiftInput[] | Prisma.EmployeeUncheckedCreateWithoutShiftInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutShiftInput | Prisma.EmployeeCreateOrConnectWithoutShiftInput[]
+  createMany?: Prisma.EmployeeCreateManyShiftInputEnvelope
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+}
+
+export type EmployeeUpdateManyWithoutShiftNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput> | Prisma.EmployeeCreateWithoutShiftInput[] | Prisma.EmployeeUncheckedCreateWithoutShiftInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutShiftInput | Prisma.EmployeeCreateOrConnectWithoutShiftInput[]
+  upsert?: Prisma.EmployeeUpsertWithWhereUniqueWithoutShiftInput | Prisma.EmployeeUpsertWithWhereUniqueWithoutShiftInput[]
+  createMany?: Prisma.EmployeeCreateManyShiftInputEnvelope
+  set?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  delete?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  update?: Prisma.EmployeeUpdateWithWhereUniqueWithoutShiftInput | Prisma.EmployeeUpdateWithWhereUniqueWithoutShiftInput[]
+  updateMany?: Prisma.EmployeeUpdateManyWithWhereWithoutShiftInput | Prisma.EmployeeUpdateManyWithWhereWithoutShiftInput[]
+  deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
+}
+
+export type EmployeeUncheckedUpdateManyWithoutShiftNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput> | Prisma.EmployeeCreateWithoutShiftInput[] | Prisma.EmployeeUncheckedCreateWithoutShiftInput[]
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutShiftInput | Prisma.EmployeeCreateOrConnectWithoutShiftInput[]
+  upsert?: Prisma.EmployeeUpsertWithWhereUniqueWithoutShiftInput | Prisma.EmployeeUpsertWithWhereUniqueWithoutShiftInput[]
+  createMany?: Prisma.EmployeeCreateManyShiftInputEnvelope
+  set?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  disconnect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  delete?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  connect?: Prisma.EmployeeWhereUniqueInput | Prisma.EmployeeWhereUniqueInput[]
+  update?: Prisma.EmployeeUpdateWithWhereUniqueWithoutShiftInput | Prisma.EmployeeUpdateWithWhereUniqueWithoutShiftInput[]
+  updateMany?: Prisma.EmployeeUpdateManyWithWhereWithoutShiftInput | Prisma.EmployeeUpdateManyWithWhereWithoutShiftInput[]
+  deleteMany?: Prisma.EmployeeScalarWhereInput | Prisma.EmployeeScalarWhereInput[]
+}
+
 export type NullableDecimalFieldUpdateOperationsInput = {
   set?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -687,8 +775,10 @@ export type EmployeeCreateWithoutUserInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  shift?: Prisma.ShiftCreateNestedOneWithoutEmployeesInput
   department: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
   attendances?: Prisma.AttendanceCreateNestedManyWithoutEmployeeInput
   leaves?: Prisma.LeaveCreateNestedManyWithoutEmployeeInput
@@ -704,6 +794,8 @@ export type EmployeeUncheckedCreateWithoutUserInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   departmentId: string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -737,8 +829,10 @@ export type EmployeeUpdateWithoutUserInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shift?: Prisma.ShiftUpdateOneWithoutEmployeesNestedInput
   department?: Prisma.DepartmentUpdateOneRequiredWithoutEmployeesNestedInput
   attendances?: Prisma.AttendanceUpdateManyWithoutEmployeeNestedInput
   leaves?: Prisma.LeaveUpdateManyWithoutEmployeeNestedInput
@@ -754,6 +848,8 @@ export type EmployeeUncheckedUpdateWithoutUserInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -771,8 +867,10 @@ export type EmployeeCreateWithoutDepartmentInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  shift?: Prisma.ShiftCreateNestedOneWithoutEmployeesInput
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   attendances?: Prisma.AttendanceCreateNestedManyWithoutEmployeeInput
   leaves?: Prisma.LeaveCreateNestedManyWithoutEmployeeInput
@@ -788,6 +886,8 @@ export type EmployeeUncheckedCreateWithoutDepartmentInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -834,10 +934,76 @@ export type EmployeeScalarWhereInput = {
   salary?: Prisma.DecimalNullableFilter<"Employee"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFilter<"Employee"> | Date | string
   status?: Prisma.EnumEmployeeStatusFilter<"Employee"> | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFilter<"Employee"> | string
+  shiftId?: Prisma.UuidNullableFilter<"Employee"> | string | null
   departmentId?: Prisma.UuidFilter<"Employee"> | string
   userId?: Prisma.UuidNullableFilter<"Employee"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Employee"> | Date | string
+}
+
+export type EmployeeCreateWithoutShiftInput = {
+  id?: string
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string | null
+  designation: string
+  salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Date | string
+  status?: $Enums.EmployeeStatus
+  timezone?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  department: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
+  user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
+  attendances?: Prisma.AttendanceCreateNestedManyWithoutEmployeeInput
+  leaves?: Prisma.LeaveCreateNestedManyWithoutEmployeeInput
+}
+
+export type EmployeeUncheckedCreateWithoutShiftInput = {
+  id?: string
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string | null
+  designation: string
+  salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Date | string
+  status?: $Enums.EmployeeStatus
+  timezone?: string
+  departmentId: string
+  userId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  attendances?: Prisma.AttendanceUncheckedCreateNestedManyWithoutEmployeeInput
+  leaves?: Prisma.LeaveUncheckedCreateNestedManyWithoutEmployeeInput
+}
+
+export type EmployeeCreateOrConnectWithoutShiftInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput>
+}
+
+export type EmployeeCreateManyShiftInputEnvelope = {
+  data: Prisma.EmployeeCreateManyShiftInput | Prisma.EmployeeCreateManyShiftInput[]
+  skipDuplicates?: boolean
+}
+
+export type EmployeeUpsertWithWhereUniqueWithoutShiftInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  update: Prisma.XOR<Prisma.EmployeeUpdateWithoutShiftInput, Prisma.EmployeeUncheckedUpdateWithoutShiftInput>
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutShiftInput, Prisma.EmployeeUncheckedCreateWithoutShiftInput>
+}
+
+export type EmployeeUpdateWithWhereUniqueWithoutShiftInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateWithoutShiftInput, Prisma.EmployeeUncheckedUpdateWithoutShiftInput>
+}
+
+export type EmployeeUpdateManyWithWhereWithoutShiftInput = {
+  where: Prisma.EmployeeScalarWhereInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateManyMutationInput, Prisma.EmployeeUncheckedUpdateManyWithoutShiftInput>
 }
 
 export type EmployeeCreateWithoutAttendancesInput = {
@@ -850,8 +1016,10 @@ export type EmployeeCreateWithoutAttendancesInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  shift?: Prisma.ShiftCreateNestedOneWithoutEmployeesInput
   department: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   leaves?: Prisma.LeaveCreateNestedManyWithoutEmployeeInput
@@ -867,6 +1035,8 @@ export type EmployeeUncheckedCreateWithoutAttendancesInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   departmentId: string
   userId?: string | null
   createdAt?: Date | string
@@ -900,8 +1070,10 @@ export type EmployeeUpdateWithoutAttendancesInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shift?: Prisma.ShiftUpdateOneWithoutEmployeesNestedInput
   department?: Prisma.DepartmentUpdateOneRequiredWithoutEmployeesNestedInput
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   leaves?: Prisma.LeaveUpdateManyWithoutEmployeeNestedInput
@@ -917,6 +1089,8 @@ export type EmployeeUncheckedUpdateWithoutAttendancesInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -934,8 +1108,10 @@ export type EmployeeCreateWithoutLeavesInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  shift?: Prisma.ShiftCreateNestedOneWithoutEmployeesInput
   department: Prisma.DepartmentCreateNestedOneWithoutEmployeesInput
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   attendances?: Prisma.AttendanceCreateNestedManyWithoutEmployeeInput
@@ -951,6 +1127,8 @@ export type EmployeeUncheckedCreateWithoutLeavesInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   departmentId: string
   userId?: string | null
   createdAt?: Date | string
@@ -984,8 +1162,10 @@ export type EmployeeUpdateWithoutLeavesInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shift?: Prisma.ShiftUpdateOneWithoutEmployeesNestedInput
   department?: Prisma.DepartmentUpdateOneRequiredWithoutEmployeesNestedInput
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   attendances?: Prisma.AttendanceUpdateManyWithoutEmployeeNestedInput
@@ -1001,6 +1181,8 @@ export type EmployeeUncheckedUpdateWithoutLeavesInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1018,6 +1200,8 @@ export type EmployeeCreateManyDepartmentInput = {
   salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Date | string
   status?: $Enums.EmployeeStatus
+  timezone?: string
+  shiftId?: string | null
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1033,8 +1217,10 @@ export type EmployeeUpdateWithoutDepartmentInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shift?: Prisma.ShiftUpdateOneWithoutEmployeesNestedInput
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   attendances?: Prisma.AttendanceUpdateManyWithoutEmployeeNestedInput
   leaves?: Prisma.LeaveUpdateManyWithoutEmployeeNestedInput
@@ -1050,6 +1236,8 @@ export type EmployeeUncheckedUpdateWithoutDepartmentInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1067,6 +1255,80 @@ export type EmployeeUncheckedUpdateManyWithoutDepartmentInput = {
   salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  shiftId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type EmployeeCreateManyShiftInput = {
+  id?: string
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string | null
+  designation: string
+  salary?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Date | string
+  status?: $Enums.EmployeeStatus
+  timezone?: string
+  departmentId: string
+  userId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type EmployeeUpdateWithoutShiftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  designation?: Prisma.StringFieldUpdateOperationsInput | string
+  salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  department?: Prisma.DepartmentUpdateOneRequiredWithoutEmployeesNestedInput
+  user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
+  attendances?: Prisma.AttendanceUpdateManyWithoutEmployeeNestedInput
+  leaves?: Prisma.LeaveUpdateManyWithoutEmployeeNestedInput
+}
+
+export type EmployeeUncheckedUpdateWithoutShiftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  designation?: Prisma.StringFieldUpdateOperationsInput | string
+  salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  departmentId?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  attendances?: Prisma.AttendanceUncheckedUpdateManyWithoutEmployeeNestedInput
+  leaves?: Prisma.LeaveUncheckedUpdateManyWithoutEmployeeNestedInput
+}
+
+export type EmployeeUncheckedUpdateManyWithoutShiftInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.StringFieldUpdateOperationsInput | string
+  lastName?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  designation?: Prisma.StringFieldUpdateOperationsInput | string
+  salary?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  joiningDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  departmentId?: Prisma.StringFieldUpdateOperationsInput | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1122,10 +1384,13 @@ export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   salary?: boolean
   joiningDate?: boolean
   status?: boolean
+  timezone?: boolean
+  shiftId?: boolean
   departmentId?: boolean
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
   attendances?: boolean | Prisma.Employee$attendancesArgs<ExtArgs>
@@ -1143,10 +1408,13 @@ export type EmployeeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   salary?: boolean
   joiningDate?: boolean
   status?: boolean
+  timezone?: boolean
+  shiftId?: boolean
   departmentId?: boolean
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
 }, ExtArgs["result"]["employee"]>
@@ -1161,10 +1429,13 @@ export type EmployeeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   salary?: boolean
   joiningDate?: boolean
   status?: boolean
+  timezone?: boolean
+  shiftId?: boolean
   departmentId?: boolean
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
 }, ExtArgs["result"]["employee"]>
@@ -1179,14 +1450,17 @@ export type EmployeeSelectScalar = {
   salary?: boolean
   joiningDate?: boolean
   status?: boolean
+  timezone?: boolean
+  shiftId?: boolean
   departmentId?: boolean
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type EmployeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "firstName" | "lastName" | "email" | "phone" | "designation" | "salary" | "joiningDate" | "status" | "departmentId" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["employee"]>
+export type EmployeeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "firstName" | "lastName" | "email" | "phone" | "designation" | "salary" | "joiningDate" | "status" | "timezone" | "shiftId" | "departmentId" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["employee"]>
 export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
   attendances?: boolean | Prisma.Employee$attendancesArgs<ExtArgs>
@@ -1194,10 +1468,12 @@ export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   _count?: boolean | Prisma.EmployeeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type EmployeeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
 }
 export type EmployeeIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  shift?: boolean | Prisma.Employee$shiftArgs<ExtArgs>
   department?: boolean | Prisma.DepartmentDefaultArgs<ExtArgs>
   user?: boolean | Prisma.Employee$userArgs<ExtArgs>
 }
@@ -1205,6 +1481,7 @@ export type EmployeeIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
 export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Employee"
   objects: {
+    shift: Prisma.$ShiftPayload<ExtArgs> | null
     department: Prisma.$DepartmentPayload<ExtArgs>
     user: Prisma.$UserPayload<ExtArgs> | null
     attendances: Prisma.$AttendancePayload<ExtArgs>[]
@@ -1220,6 +1497,8 @@ export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     salary: runtime.Decimal | null
     joiningDate: Date
     status: $Enums.EmployeeStatus
+    timezone: string
+    shiftId: string | null
     departmentId: string
     userId: string | null
     createdAt: Date
@@ -1618,6 +1897,7 @@ readonly fields: EmployeeFieldRefs;
  */
 export interface Prisma__EmployeeClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  shift<T extends Prisma.Employee$shiftArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$shiftArgs<ExtArgs>>): Prisma.Prisma__ShiftClient<runtime.Types.Result.GetResult<Prisma.$ShiftPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   department<T extends Prisma.DepartmentDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DepartmentDefaultArgs<ExtArgs>>): Prisma.Prisma__DepartmentClient<runtime.Types.Result.GetResult<Prisma.$DepartmentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   user<T extends Prisma.Employee$userArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$userArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   attendances<T extends Prisma.Employee$attendancesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$attendancesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AttendancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -1660,6 +1940,8 @@ export interface EmployeeFieldRefs {
   readonly salary: Prisma.FieldRef<"Employee", 'Decimal'>
   readonly joiningDate: Prisma.FieldRef<"Employee", 'DateTime'>
   readonly status: Prisma.FieldRef<"Employee", 'EmployeeStatus'>
+  readonly timezone: Prisma.FieldRef<"Employee", 'String'>
+  readonly shiftId: Prisma.FieldRef<"Employee", 'String'>
   readonly departmentId: Prisma.FieldRef<"Employee", 'String'>
   readonly userId: Prisma.FieldRef<"Employee", 'String'>
   readonly createdAt: Prisma.FieldRef<"Employee", 'DateTime'>
@@ -2062,6 +2344,25 @@ export type EmployeeDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inte
    * Limit how many Employees to delete.
    */
   limit?: number
+}
+
+/**
+ * Employee.shift
+ */
+export type Employee$shiftArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Shift
+   */
+  select?: Prisma.ShiftSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Shift
+   */
+  omit?: Prisma.ShiftOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShiftInclude<ExtArgs> | null
+  where?: Prisma.ShiftWhereInput
 }
 
 /**
