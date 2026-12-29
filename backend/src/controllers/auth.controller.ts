@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { signupUser, signinUser, logoutUser } from '../services/auth.service.ts';
+import { signinUser, logoutUser } from '../services/auth.service.ts';
 
 const cookieOptions = {
   httpOnly: true,
@@ -7,13 +7,6 @@ const cookieOptions = {
   sameSite: 'strict' as const,
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
-
-export async function signup(req: Request, res: Response): Promise<void> {
-  const { user, token } = await signupUser(req.body);
-
-  res.cookie('token', token, cookieOptions);
-  res.status(201).json({ user, token });
-}
 
 export async function signin(req: Request, res: Response): Promise<void> {
   const { user, token } = await signinUser(req.body);

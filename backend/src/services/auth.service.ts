@@ -3,15 +3,6 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../lib/prisma.ts';
 import { AppError } from '../utils/AppError.ts';
 
-interface Signup {
-  email: string;
-  name: string;
-  password: string;
-  role: 'Admin' | 'User';
-}
-
-const ALLOWED_ROLES = ['Admin', 'User'] as const;
-
 interface Signin {
   email: string;
   password: string;
@@ -24,51 +15,6 @@ function generateToken(userId: string, name: string, email: string, role: string
   }
 
   return jwt.sign({ userId, name, email, role }, secret, { expiresIn: '7d' });
-}
-
-export async function signupUser(data: Signup) {
-  const { email, name, password, role } = data;
-
-  if (!email || !name || !password || !role) {
-    throw new AppError('Email, name, password, and role are required.', 400);
-  }
-
-  if (!ALLOWED_ROLES.includes(role)) {
-    throw new AppError("Role must be either 'Admin' or 'User'.", 400);
-  }
-
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-  });
-
-  if (existingUser) {
-    throw new AppError('Email is already registered.', 409);
-  }
-
-  const passwordHash = await bcrypt.hash(password, 10);
-
-  const user = await prisma.user.create({
-    data: {
-      email,
-      name,
-      passwordHash,
-      role,
-      lastLogin: new Date(),
-    },
-  });
-
-  const token = generateToken(user.id, user.name, user.email, user.role);
-
-  return {
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      lastLogin: user.lastLogin,
-    },
-    token,
-  };
 }
 
 export async function signinUser(data: Signin) {
