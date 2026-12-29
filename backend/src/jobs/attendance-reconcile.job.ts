@@ -11,10 +11,20 @@ export interface ReconcileSummary {
   missedCheckOutsFlagged: number;
   skippedLocked: number;
   skippedOnLeave: number;
+  skippedConflict: number;
 }
 
 const MINUTES_PER_DAY = 24 * 60;
 const LATE_EXIT_GRACE_MINUTES = 120;
+
+function isPrismaUniqueConstraintError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2002'
+  );
+}
 
 function hasReachedMinutesAfterShiftEnd(
   localMinutes: number,
@@ -23,17 +33,19 @@ function hasReachedMinutesAfterShiftEnd(
   graceMinutes: number
 ): boolean {
   const isOvernight = endMinutes <= startMinutes;
-  const targetMinutes = (endMinutes + graceMinutes) % MINUTES_PER_DAY;
 
   if (!isOvernight) {
     return localMinutes >= endMinutes + graceMinutes;
   }
   
-  if (targetMinutes < startMinutes) {
+  const targetMinutes = (endMinutes + graceMinutes) % MINUTES_PER_DAY;
+  const wrapped = endMinutes + graceMinutes >= MINUTES_PER_DAY;
+
+  if (!wrapped) {
     return localMinutes >= targetMinutes && localMinutes < startMinutes;
   }
 
-  return false;
+  return localMinutes >= targetMinutes || localMinutes < startMinutes;
 }
 
 export async function runAttendanceReconciliation(
@@ -48,6 +60,7 @@ export async function runAttendanceReconciliation(
   let missedCheckOutsFlagged = 0;
   let skippedLocked = 0;
   let skippedOnLeave = 0;
+  let skippedConflict = 0;
 
   for (const employee of employees) {
     const policy = resolveShiftPolicy(employee);
@@ -89,17 +102,25 @@ export async function runAttendanceReconciliation(
         continue;
       }
 
-      await prisma.attendance.create({
-        data: {
-          employeeId: employee.id,
-          date: businessDate,
-          status: 'Absent',
-          isManualLock: false,
-          isAutoClosed: true,
-          remarks: 'No check-in recorded before shift end; marked Absent by system.',
-        },
-      });
-      absentCreated += 1;
+      try {
+        await prisma.attendance.create({
+          data: {
+            employeeId: employee.id,
+            date: businessDate,
+            status: 'Absent',
+            isManualLock: false,
+            isAutoClosed: true,
+            remarks: 'No check-in recorded before shift end; marked Absent by system.',
+          },
+        });
+        absentCreated += 1;
+      } catch (err) {
+        if (isPrismaUniqueConstraintError(err)) {
+          skippedConflict += 1;
+        } else {
+          throw err;
+        }
+      }
       continue;
     }
 
@@ -116,14 +137,24 @@ export async function runAttendanceReconciliation(
       !existing.isAutoClosed &&
       reachedGraceWindow
     ) {
-      await prisma.attendance.update({
-        where: { id: existing.id },
+      const updated = await prisma.attendance.updateMany({
+        where: {
+          id: existing.id,
+          isManualLock: false,
+          checkOut: null,
+          isAutoClosed: false,
+        },
         data: {
           isAutoClosed: true,
           remarks: 'Missed check-out — requires admin verification (no exit punch recorded).',
         },
       });
-      missedCheckOutsFlagged += 1;
+
+      if (updated.count === 1) {
+        missedCheckOutsFlagged += 1;
+      } else {
+        skippedConflict += 1;
+      }
     }
   }
 
@@ -132,5 +163,6 @@ export async function runAttendanceReconciliation(
     missedCheckOutsFlagged,
     skippedLocked,
     skippedOnLeave,
+    skippedConflict,
   };
 }

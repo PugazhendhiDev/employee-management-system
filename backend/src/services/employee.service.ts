@@ -33,8 +33,12 @@ interface UpdateEmployeeInput {
 }
 
 function isValidTimeZone(tz: string): boolean {
+  if (typeof tz !== 'string') return false;
+  const trimmed = tz.trim();
+  if (!trimmed) return false;
+
   try {
-    Intl.DateTimeFormat('en-US', { timeZone: tz });
+    Intl.DateTimeFormat('en-US', { timeZone: trimmed });
     return true;
   } catch {
     return false;
@@ -90,7 +94,7 @@ export async function createEmployee(data: CreateEmployeeWithAccountInput) {
     throw new AppError('Selected department does not exist.', 404);
   }
 
-  const tz = data.timezone || 'Asia/Kolkata';
+  const tz = data.timezone?.trim() || 'Asia/Kolkata';
   if (!isValidTimeZone(tz)) {
     throw new AppError('Invalid IANA timezone.', 400);
   }
@@ -156,7 +160,10 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
     }
   }
 
-  if (data.timezone !== undefined && !isValidTimeZone(data.timezone)) {
+  const normalizedTimezone =
+    data.timezone === undefined ? undefined : data.timezone.trim();
+
+  if (normalizedTimezone !== undefined && !isValidTimeZone(normalizedTimezone)) {
     throw new AppError('Invalid IANA timezone.', 400);
   }
 
@@ -179,7 +186,10 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
         : null;
 
   return prisma.$transaction(async (tx) => {
-    if (employee.userId && (data.firstName || data.lastName || normalizedEmail || data.status !== undefined)) {
+    if (
+      employee.userId &&
+      (data.firstName || data.lastName || normalizedEmail || data.status !== undefined)
+    ) {
       await tx.user.update({
         where: { id: employee.userId },
         data: {
@@ -202,7 +212,7 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
         joiningDate: data.joiningDate ? new Date(`${data.joiningDate}T00:00:00.000Z`) : undefined,
         status: data.status,
         departmentId: data.departmentId,
-        timezone: data.timezone,
+        timezone: normalizedTimezone,
         shiftId: data.shiftId === undefined ? undefined : data.shiftId || null,
       },
       include: {

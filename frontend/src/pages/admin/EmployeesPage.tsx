@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
@@ -38,6 +38,27 @@ interface Employee {
     };
 }
 
+const EMPTY_CREATE_FORM = {
+    firstName: "",
+    lastName: "",
+    email: "",
+    password: "",
+    phone: "",
+    designation: "",
+    salary: "",
+    joiningDate: "",
+    departmentId: "",
+    timezone: "Asia/Kolkata",
+    shiftId: "",
+};
+
+function getErrorMessage(error: unknown, fallback: string): string {
+    if (axios.isAxiosError(error)) {
+        return error.response?.data?.message || fallback;
+    }
+    return fallback;
+}
+
 export default function EmployeesPage() {
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -60,29 +81,17 @@ export default function EmployeesPage() {
         status: "Active" as "Active" | "Inactive",
     });
 
-    const [formData, setFormData] = useState({
-        firstName: "",
-        lastName: "",
-        email: "",
-        password: "",
-        phone: "",
-        designation: "",
-        salary: "",
-        joiningDate: "",
-        departmentId: "",
-        timezone: "Asia/Kolkata",
-        shiftId: "",
-    });
+    const [formData, setFormData] = useState(EMPTY_CREATE_FORM);
 
-    const fetchEmployees = async () => {
+    const fetchEmployees = async (showInactive: boolean) => {
         try {
             setLoading(true);
-            const empRes = await api.get(
-                `/employees?includeInactive=${includeInactive}`
-            );
-            setEmployees(empRes.data.employees);
-        } catch {
-            toast.error("Failed to load employees.");
+            const empRes = await api.get("/employees", {
+                params: { includeInactive: showInactive },
+            });
+            setEmployees(empRes.data.employees ?? []);
+        } catch (error) {
+            toast.error(getErrorMessage(error, "Failed to load employees."));
         } finally {
             setLoading(false);
         }
@@ -91,9 +100,9 @@ export default function EmployeesPage() {
     const fetchDepartments = async () => {
         try {
             const deptRes = await api.get("/departments");
-            setDepartments(deptRes.data.departments);
-        } catch {
-            toast.error("Failed to load departments.");
+            setDepartments(deptRes.data.departments ?? []);
+        } catch (error) {
+            toast.error(getErrorMessage(error, "Failed to load departments."));
         }
     };
 
@@ -101,17 +110,18 @@ export default function EmployeesPage() {
         try {
             const shiftRes = await api.get("/shifts");
             setShifts(shiftRes.data.shifts ?? []);
-        } catch {
+        } catch (error) {
+            toast.error(getErrorMessage(error, "Failed to load shifts."));
         }
     };
 
     useEffect(() => {
-        fetchEmployees();
+        void fetchEmployees(includeInactive);
     }, [includeInactive]);
 
     useEffect(() => {
-        fetchDepartments();
-        fetchShifts();
+        void fetchDepartments();
+        void fetchShifts();
     }, []);
 
     const handleChange = (
@@ -132,47 +142,38 @@ export default function EmployeesPage() {
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
-    const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         try {
             setSubmitting(true);
             await api.post("/employees", {
-                ...formData,
+                firstName: formData.firstName.trim(),
+                lastName: formData.lastName.trim(),
+                email: formData.email.trim(),
+                password: formData.password,
+                phone: formData.phone.trim() || undefined,
+                designation: formData.designation.trim(),
                 salary: formData.salary ? Number(formData.salary) : undefined,
+                joiningDate: formData.joiningDate || undefined,
+                departmentId: formData.departmentId,
+                timezone: formData.timezone.trim(),
                 shiftId: formData.shiftId || undefined,
             });
 
             toast.success("Employee and user account created!");
-            setFormData({
-                firstName: "",
-                lastName: "",
-                email: "",
-                password: "",
-                phone: "",
-                designation: "",
-                salary: "",
-                joiningDate: "",
-                departmentId: "",
-                timezone: "Asia/Kolkata",
-                shiftId: "",
-            });
+            setFormData(EMPTY_CREATE_FORM);
             setShowForm(false);
-            fetchEmployees();
+            void fetchEmployees(includeInactive);
         } catch (error) {
-            if (axios.isAxiosError(error)) {
-                toast.error(
-                    error.response?.data?.message || "Failed to create employee."
-                );
-            } else {
-                toast.error("An unexpected error occurred.");
-            }
+            toast.error(getErrorMessage(error, "Failed to create employee."));
         } finally {
             setSubmitting(false);
         }
     };
 
     const openEditModal = (emp: Employee) => {
+        const resolvedShiftId = emp.shiftId ?? emp.shift?.id ?? "";
         setEditingEmployee(emp);
         setEditForm({
             firstName: emp.firstName,
@@ -181,7 +182,7 @@ export default function EmployeesPage() {
             designation: emp.designation,
             departmentId: emp.department?.id ?? "",
             timezone: emp.shift?.timeZone ?? emp.timezone ?? "Asia/Kolkata",
-            shiftId: emp.shiftId ?? emp.shift?.id ?? "",
+            shiftId: resolvedShiftId,
             status: emp.status,
         });
     };
@@ -196,7 +197,10 @@ export default function EmployeesPage() {
             setEditForm((prev) => ({
                 ...prev,
                 shiftId: value,
-                timezone: selectedShift?.timeZone || prev.timezone,
+                timezone:
+                    selectedShift?.timeZone ||
+                    editingEmployee?.timezone ||
+                    prev.timezone,
             }));
             return;
         }
@@ -204,33 +208,28 @@ export default function EmployeesPage() {
         setEditForm((prev) => ({ ...prev, [name]: value }));
     };
 
-    const handleEditSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+    const handleEditSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!editingEmployee) return;
 
         try {
             setSavingEdit(true);
             await api.patch(`/employees/${editingEmployee.id}`, {
-                firstName: editForm.firstName,
-                lastName: editForm.lastName,
-                phone: editForm.phone || null,
-                designation: editForm.designation,
+                firstName: editForm.firstName.trim(),
+                lastName: editForm.lastName.trim(),
+                phone: editForm.phone.trim() || null,
+                designation: editForm.designation.trim(),
                 departmentId: editForm.departmentId,
-                timezone: editForm.timezone,
+                timezone: editForm.timezone.trim(),
                 shiftId: editForm.shiftId || null,
                 status: editForm.status,
-                reconcileFutureOnly: true,
             });
 
             toast.success("Employee shift & timezone updated.");
             setEditingEmployee(null);
-            fetchEmployees();
+            void fetchEmployees(includeInactive);
         } catch (error) {
-            if (axios.isAxiosError(error)) {
-                toast.error(
-                    error.response?.data?.message || "Failed to update employee."
-                );
-            }
+            toast.error(getErrorMessage(error, "Failed to update employee."));
         } finally {
             setSavingEdit(false);
         }
@@ -248,13 +247,14 @@ export default function EmployeesPage() {
         try {
             await api.delete(`/employees/${id}`);
             toast.success("Employee deactivated.");
-            fetchEmployees();
+            void fetchEmployees(includeInactive);
         } catch (error) {
-            if (axios.isAxiosError(error)) {
-                toast.error(error.response?.data?.message || "Failed to deactivate.");
-            }
+            toast.error(getErrorMessage(error, "Failed to deactivate."));
         }
     };
+
+    const isCreateShiftLocked = Boolean(formData.shiftId);
+    const isEditShiftLocked = Boolean(editForm.shiftId);
 
     return (
         <div className="space-y-6">
@@ -382,14 +382,34 @@ export default function EmployeesPage() {
 
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Shift Timezone *
+                                Shift Policy
+                            </label>
+                            <select
+                                name="shiftId"
+                                value={formData.shiftId}
+                                onChange={handleChange}
+                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                            >
+                                <option value="">Default from Timezone</option>
+                                {shifts.map((shift) => (
+                                    <option key={shift.id} value={shift.id}>
+                                        {shift.name} ({shift.timeZone})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1">
+                                Shift / Fallback Timezone *
                             </label>
                             <select
                                 name="timezone"
                                 required
+                                disabled={isCreateShiftLocked}
                                 value={formData.timezone}
                                 onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
                             >
                                 {TIMEZONE_OPTIONS.map((tz) => (
                                     <option key={tz.value} value={tz.value}>
@@ -397,28 +417,12 @@ export default function EmployeesPage() {
                                     </option>
                                 ))}
                             </select>
+                            {isCreateShiftLocked && (
+                                <p className="text-xs text-slate-500 mt-1">
+                                    Governed by the selected shift policy.
+                                </p>
+                            )}
                         </div>
-
-                        {shifts.length > 0 && (
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">
-                                    Shift Policy
-                                </label>
-                                <select
-                                    name="shiftId"
-                                    value={formData.shiftId}
-                                    onChange={handleChange}
-                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                                >
-                                    <option value="">Default from Timezone</option>
-                                    {shifts.map((shift) => (
-                                        <option key={shift.id} value={shift.id}>
-                                            {shift.name} ({shift.timeZone})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
 
                         <div>
                             <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -439,6 +443,7 @@ export default function EmployeesPage() {
                             <input
                                 name="salary"
                                 type="number"
+                                min={0}
                                 value={formData.salary}
                                 onChange={handleChange}
                                 className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
@@ -516,11 +521,10 @@ export default function EmployeesPage() {
                                         </td>
                                         <td className="py-3.5 px-6">
                                             <span
-                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                                    emp.status === "Active"
-                                                        ? "bg-emerald-100 text-emerald-700"
-                                                        : "bg-slate-200 text-slate-600"
-                                                }`}
+                                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${emp.status === "Active"
+                                                    ? "bg-emerald-100 text-emerald-700"
+                                                    : "bg-slate-200 text-slate-600"
+                                                    }`}
                                             >
                                                 {emp.status}
                                             </span>
@@ -630,26 +634,24 @@ export default function EmployeesPage() {
                                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                                 />
                             </div>
-                            {shifts.length > 0 && (
-                                <div>
-                                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                                        Shift Policy
-                                    </label>
-                                    <select
-                                        name="shiftId"
-                                        value={editForm.shiftId}
-                                        onChange={handleEditChange}
-                                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                                    >
-                                        <option value="">Default from Timezone</option>
-                                        {shifts.map((shift) => (
-                                            <option key={shift.id} value={shift.id}>
-                                                {shift.name} ({shift.timeZone})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
+                            <div>
+                                <label className="block text-xs font-medium text-slate-700 mb-1">
+                                    Shift Policy
+                                </label>
+                                <select
+                                    name="shiftId"
+                                    value={editForm.shiftId}
+                                    onChange={handleEditChange}
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="">Default from Timezone</option>
+                                    {shifts.map((shift) => (
+                                        <option key={shift.id} value={shift.id}>
+                                            {shift.name} ({shift.timeZone})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                             <div>
                                 <label className="block text-xs font-medium text-slate-700 mb-1">
                                     Shift / Fallback Timezone *
@@ -657,9 +659,10 @@ export default function EmployeesPage() {
                                 <select
                                     name="timezone"
                                     required
+                                    disabled={isEditShiftLocked}
                                     value={editForm.timezone}
                                     onChange={handleEditChange}
-                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
                                 >
                                     {TIMEZONE_OPTIONS.map((tz) => (
                                         <option key={tz.value} value={tz.value}>
@@ -667,6 +670,11 @@ export default function EmployeesPage() {
                                         </option>
                                     ))}
                                 </select>
+                                {isEditShiftLocked && (
+                                    <p className="text-xs text-slate-500 mt-1">
+                                        Governed by the selected shift policy.
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <label className="block text-xs font-medium text-slate-700 mb-1">

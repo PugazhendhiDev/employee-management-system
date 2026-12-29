@@ -3,30 +3,13 @@ import { prisma } from '../src/lib/prisma.ts';
 
 async function seedShifts() {
   const shifts = [
-    {
-      name: 'India Standard',
-      timeZone: 'Asia/Kolkata',
-      startMinutes: 9 * 60 + 30,
-      graceMinutes: 15,
-      endMinutes: 18 * 60,
-      halfDayHours: 4.0,
-    },
-    {
-      name: 'US Eastern',
-      timeZone: 'America/New_York',
-      startMinutes: 9 * 60 + 30,
-      graceMinutes: 15,
-      endMinutes: 18 * 60,
-      halfDayHours: 4.0,
-    },
-    {
-      name: 'UTC Remote',
-      timeZone: 'UTC',
-      startMinutes: 9 * 60 + 30,
-      graceMinutes: 15,
-      endMinutes: 18 * 60,
-      halfDayHours: 4.0,
-    },
+    { name: 'India Standard', timeZone: 'Asia/Kolkata', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'US Eastern', timeZone: 'America/New_York', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'US Central', timeZone: 'America/Chicago', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'US Pacific', timeZone: 'America/Los_Angeles', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'UK Standard', timeZone: 'Europe/London', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'Singapore Standard', timeZone: 'Asia/Singapore', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
+    { name: 'UTC Remote', timeZone: 'UTC', startMinutes: 570, graceMinutes: 15, endMinutes: 1080, halfDayHours: 4.0 },
   ];
 
   for (const shift of shifts) {

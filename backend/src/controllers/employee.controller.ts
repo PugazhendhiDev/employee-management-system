@@ -11,6 +11,17 @@ import {
 
 const VALID_STATUSES = new Set<string>(Object.values(EmployeeStatus));
 
+function isValidTimeZone(tz: string): boolean {
+  const trimmed = tz.trim();
+  if (!trimmed) return false;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getEmployees(req: Request, res: Response): Promise<void> {
   const includeInactive = req.query.includeInactive === 'true';
   const employees = await getAllEmployees(includeInactive);
@@ -26,7 +37,19 @@ export async function getEmployee(
 }
 
 export async function addEmployee(req: Request, res: Response): Promise<void> {
-  const { firstName, lastName, email, password, designation, departmentId } = req.body;
+  const {
+    firstName,
+    lastName,
+    email,
+    password,
+    phone,
+    designation,
+    salary,
+    joiningDate,
+    departmentId,
+    timezone,
+    shiftId,
+  } = req.body;
 
   if (
     !firstName?.trim() ||
@@ -46,7 +69,24 @@ export async function addEmployee(req: Request, res: Response): Promise<void> {
     throw new AppError('Password must be at least 6 characters long.', 400);
   }
 
-  const employee = await createEmployee(req.body);
+  if (timezone !== undefined && (typeof timezone !== 'string' || !isValidTimeZone(timezone))) {
+    throw new AppError('Invalid IANA timezone.', 400);
+  }
+
+  const employee = await createEmployee({
+    firstName,
+    lastName,
+    email,
+    password,
+    phone,
+    designation,
+    salary,
+    joiningDate,
+    departmentId,
+    timezone: typeof timezone === 'string' ? timezone.trim() : undefined,
+    shiftId,
+  });
+
   res.status(201).json({ employee });
 }
 
@@ -54,11 +94,48 @@ export async function editEmployee(
   req: Request<{ id: string }>,
   res: Response
 ): Promise<void> {
-  if (req.body.status !== undefined && !VALID_STATUSES.has(req.body.status)) {
+  const {
+    firstName,
+    lastName,
+    email,
+    phone,
+    designation,
+    salary,
+    joiningDate,
+    status,
+    departmentId,
+    timezone,
+    shiftId,
+  } = req.body;
+
+  if (status !== undefined && !VALID_STATUSES.has(status)) {
     throw new AppError('Invalid employee status.', 400);
   }
 
-  const employee = await updateEmployee(req.params.id, req.body);
+  if (timezone !== undefined) {
+    if (typeof timezone !== 'string' || !isValidTimeZone(timezone)) {
+      throw new AppError('Invalid IANA timezone.', 400);
+    }
+  }
+
+  if (shiftId !== undefined && shiftId !== null && typeof shiftId !== 'string') {
+    throw new AppError('Invalid shift ID.', 400);
+  }
+
+  const employee = await updateEmployee(req.params.id, {
+    firstName,
+    lastName,
+    email,
+    phone,
+    designation,
+    salary,
+    joiningDate,
+    status,
+    departmentId,
+    timezone: typeof timezone === 'string' ? timezone.trim() : undefined,
+    shiftId,
+  });
+
   res.status(200).json({ employee });
 }
 

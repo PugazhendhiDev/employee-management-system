@@ -23,6 +23,18 @@ export interface ManualAttendanceInput {
   remarks?: string | null;
 }
 
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function assertValidDateKey(dateStr: string): void {
+  if (!DATE_KEY_REGEX.test(dateStr)) {
+    throw new AppError('Invalid date format. Expected YYYY-MM-DD.', 400);
+  }
+  const parsed = toUtcDateOnly(dateStr);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AppError('Invalid date value.', 400);
+  }
+}
+
 async function getEmployeeWithShiftByUserId(userId: string) {
   const employee = await prisma.employee.findUnique({
     where: { userId },
@@ -36,7 +48,7 @@ async function getEmployeeWithShiftByUserId(userId: string) {
 }
 
 function toDateOrUndefined(value?: Date | string): Date | undefined {
-  if (!value) return undefined;
+  if (value === undefined || value === null || value === '') return undefined;
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : value;
   }
@@ -45,6 +57,7 @@ function toDateOrUndefined(value?: Date | string): Date | undefined {
 }
 
 export async function getAllAttendance(date?: string) {
+  if (date) assertValidDateKey(date);
   const normalizedDate = date ? toUtcDateOnly(date) : undefined;
 
   return prisma.attendance.findMany({
@@ -181,6 +194,8 @@ export async function upsertManualAttendance(
   input: ManualAttendanceInput,
   now: Date = new Date()
 ) {
+  assertValidDateKey(input.date);
+
   const employee = await prisma.employee.findUnique({
     where: { id: input.employeeId },
     include: { shift: true },
@@ -206,65 +221,70 @@ export async function upsertManualAttendance(
     throw new AppError('Invalid checkOut timestamp.', 400);
   }
 
-  const existing = await prisma.attendance.findUnique({
-    where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
-  });
-
-  const effectiveCheckIn = checkInDate ?? existing?.checkIn ?? null;
-  const effectiveCheckOut = checkOutDate ?? existing?.checkOut ?? null;
-
-  if (effectiveCheckOut && !effectiveCheckIn) {
-    throw new AppError('Cannot set check-out without a check-in.', 400);
-  }
-  if (
-    effectiveCheckIn &&
-    effectiveCheckOut &&
-    effectiveCheckOut.getTime() < effectiveCheckIn.getTime()
-  ) {
-    throw new AppError('checkOut cannot be earlier than checkIn.', 400);
-  }
-
   const resolvedLock = Boolean(input.isManualLock ?? input.lockStatus ?? false);
   const resolvedAutoClosed = input.isAutoClosed ?? false;
   const trimmedRemarks =
     typeof input.remarks === 'string' ? input.remarks.trim() : input.remarks;
-  const resolvedRemarks =
-    trimmedRemarks !== undefined && trimmedRemarks !== null && trimmedRemarks !== ''
-      ? trimmedRemarks
-      : resolvedLock
-        ? 'Manually verified and locked by admin.'
-        : null;
 
-  return prisma.attendance.upsert({
-    where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
-    update: {
-      ...(checkInDate ? { checkIn: checkInDate } : {}),
-      ...(checkOutDate ? { checkOut: checkOutDate } : {}),
-      status: input.status,
-      isManualLock: resolvedLock,
-      isAutoClosed: resolvedAutoClosed,
-      remarks: resolvedRemarks,
-    },
-    create: {
-      employeeId: employee.id,
-      date: targetDate,
-      checkIn: checkInDate ?? null,
-      checkOut: checkOutDate ?? null,
-      status: input.status,
-      isManualLock: resolvedLock,
-      isAutoClosed: resolvedAutoClosed,
-      remarks: resolvedRemarks,
-    },
-    include: {
-      employee: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          timezone: true,
-          department: { select: { id: true, name: true } },
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.attendance.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
+    });
+
+    const effectiveCheckIn = checkInDate ?? existing?.checkIn ?? null;
+    const effectiveCheckOut = checkOutDate ?? existing?.checkOut ?? null;
+
+    if (effectiveCheckOut && !effectiveCheckIn) {
+      throw new AppError('Cannot set check-out without a check-in.', 400);
+    }
+    if (
+      effectiveCheckIn &&
+      effectiveCheckOut &&
+      effectiveCheckOut.getTime() < effectiveCheckIn.getTime()
+    ) {
+      throw new AppError('checkOut cannot be earlier than checkIn.', 400);
+    }
+
+    const resolvedRemarks =
+      trimmedRemarks !== undefined && trimmedRemarks !== null && trimmedRemarks !== ''
+        ? trimmedRemarks
+        : input.remarks === undefined && existing?.remarks
+          ? existing.remarks
+          : resolvedLock
+            ? 'Manually verified and locked by admin.'
+            : null;
+
+    return tx.attendance.upsert({
+      where: { employeeId_date: { employeeId: employee.id, date: targetDate } },
+      update: {
+        ...(checkInDate ? { checkIn: checkInDate } : {}),
+        ...(checkOutDate ? { checkOut: checkOutDate } : {}),
+        status: input.status,
+        isManualLock: resolvedLock,
+        isAutoClosed: resolvedAutoClosed,
+        remarks: resolvedRemarks,
+      },
+      create: {
+        employeeId: employee.id,
+        date: targetDate,
+        checkIn: checkInDate ?? null,
+        checkOut: checkOutDate ?? null,
+        status: input.status,
+        isManualLock: resolvedLock,
+        isAutoClosed: resolvedAutoClosed,
+        remarks: resolvedRemarks,
+      },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            timezone: true,
+            department: { select: { id: true, name: true } },
+          },
         },
       },
-    },
+    });
   });
 }

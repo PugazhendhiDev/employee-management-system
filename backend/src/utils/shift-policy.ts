@@ -21,10 +21,20 @@ export const DEFAULT_SHIFT_POLICY: ShiftPolicy = {
   halfDayHours: 4,
 };
 
+const MINUTES_PER_DAY = 24 * 60;
+
+function normalizeMinutes(minutes: number): number {
+  return ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+}
+
 export function assertValidTimeZone(tz: string): string {
+  const trimmed = typeof tz === 'string' ? tz.trim() : '';
+  if (!trimmed) {
+    throw new AppError('Invalid IANA timezone: empty value', 400);
+  }
   try {
-    Intl.DateTimeFormat(undefined, { timeZone: tz });
-    return tz;
+    Intl.DateTimeFormat(undefined, { timeZone: trimmed });
+    return trimmed;
   } catch {
     throw new AppError(`Invalid IANA timezone: ${tz}`, 400);
   }
@@ -41,7 +51,9 @@ export function resolveShiftPolicy(employee: {
   } | null;
 }): ShiftPolicy {
   const candidate =
-    employee.shift?.timeZone || employee.timezone || DEFAULT_SHIFT_POLICY.timeZone;
+    employee.shift?.timeZone?.trim() ||
+    employee.timezone?.trim() ||
+    DEFAULT_SHIFT_POLICY.timeZone;
 
   let timeZone = DEFAULT_SHIFT_POLICY.timeZone;
   try {
@@ -62,15 +74,17 @@ export function resolveShiftPolicy(employee: {
     endMinutes: employee.shift?.endMinutes ?? DEFAULT_SHIFT_POLICY.endMinutes,
     earlyCheckInMinutes: DEFAULT_SHIFT_POLICY.earlyCheckInMinutes,
     absentUnderHours: DEFAULT_SHIFT_POLICY.absentUnderHours,
-    halfDayHours: Number.isFinite(parsedHalfDay) && parsedHalfDay > 0
-      ? parsedHalfDay
-      : DEFAULT_SHIFT_POLICY.halfDayHours,
+    halfDayHours:
+      Number.isFinite(parsedHalfDay) && parsedHalfDay > 0
+        ? parsedHalfDay
+        : DEFAULT_SHIFT_POLICY.halfDayHours,
   };
 }
 
 export function getDateKeyInZone(date: Date, timeZone: string): string {
+  const validZone = assertValidTimeZone(timeZone);
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
+    timeZone: validZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -89,24 +103,31 @@ export function toUtcDateOnly(dateKey: string): Date {
 }
 
 export function getMinutesOfDayInZone(date: Date, timeZone: string): number {
+  const validZone = assertValidTimeZone(timeZone);
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
+    timeZone: validZone,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
   }).formatToParts(date);
 
-  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
-  return (hour % 24) * 60 + minute;
+  const hour = rawHour === 24 ? 0 : rawHour;
+  return normalizeMinutes(hour * 60 + minute);
 }
 
 export function assertCheckInAllowed(checkInUtc: Date, policy: ShiftPolicy): void {
   const localMinutes = getMinutesOfDayInZone(checkInUtc, policy.timeZone);
-  const earliestAllowed = policy.startMinutes - policy.earlyCheckInMinutes;
-  if (localMinutes < earliestAllowed) {
+  const start = normalizeMinutes(policy.startMinutes);
+  const earlyWindow = Math.max(0, policy.earlyCheckInMinutes);
+
+  const minutesBeforeStart = normalizeMinutes(start - localMinutes);
+  const isTooEarly = minutesBeforeStart > earlyWindow && minutesBeforeStart < MINUTES_PER_DAY / 2;
+
+  if (isTooEarly) {
     throw new AppError(
-      `Check-in opens ${policy.earlyCheckInMinutes / 60}h before shift start (${policy.timeZone}).`,
+      `Check-in opens ${earlyWindow / 60}h before shift start (${policy.timeZone}).`,
       400
     );
   }
@@ -117,7 +138,11 @@ export function evaluateCheckInStatus(
   policy: ShiftPolicy
 ): AttendanceStatus {
   const localMinutes = getMinutesOfDayInZone(checkInUtc, policy.timeZone);
-  return localMinutes > policy.startMinutes + policy.graceMinutes ? 'Late' : 'Present';
+  const start = normalizeMinutes(policy.startMinutes);
+  const grace = Math.max(0, policy.graceMinutes);
+
+  const elapsedSinceStart = normalizeMinutes(localMinutes - start);
+  return elapsedSinceStart > grace ? 'Late' : 'Present';
 }
 
 export function evaluateCheckOutStatus(
