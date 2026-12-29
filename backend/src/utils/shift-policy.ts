@@ -9,6 +9,7 @@ export interface ShiftPolicy {
   earlyCheckInMinutes: number;
   absentUnderHours: number;
   halfDayHours: number;
+  minAnomalyMinutes: number;
 }
 
 export const DEFAULT_SHIFT_POLICY: ShiftPolicy = {
@@ -19,9 +20,12 @@ export const DEFAULT_SHIFT_POLICY: ShiftPolicy = {
   earlyCheckInMinutes: 120,
   absentUnderHours: 1,
   halfDayHours: 4,
+  minAnomalyMinutes: 5,
 };
 
 const MINUTES_PER_DAY = 24 * 60;
+
+const PROTECTED_STATUSES = new Set<string>(['Leave', 'Holiday', 'OnDuty', 'WFH']);
 
 function normalizeMinutes(minutes: number): number {
   return ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
@@ -78,6 +82,7 @@ export function resolveShiftPolicy(employee: {
       Number.isFinite(parsedHalfDay) && parsedHalfDay > 0
         ? parsedHalfDay
         : DEFAULT_SHIFT_POLICY.halfDayHours,
+    minAnomalyMinutes: DEFAULT_SHIFT_POLICY.minAnomalyMinutes,
   };
 }
 
@@ -123,7 +128,8 @@ export function assertCheckInAllowed(checkInUtc: Date, policy: ShiftPolicy): voi
   const earlyWindow = Math.max(0, policy.earlyCheckInMinutes);
 
   const minutesBeforeStart = normalizeMinutes(start - localMinutes);
-  const isTooEarly = minutesBeforeStart > earlyWindow && minutesBeforeStart < MINUTES_PER_DAY / 2;
+  const isTooEarly =
+    minutesBeforeStart > earlyWindow && minutesBeforeStart < MINUTES_PER_DAY / 2;
 
   if (isTooEarly) {
     throw new AppError(
@@ -151,12 +157,25 @@ export function evaluateCheckOutStatus(
   currentStatus: AttendanceStatus,
   policy: ShiftPolicy
 ): AttendanceStatus {
-  const workedHours = Math.max(
-    0,
-    (checkOutUtc.getTime() - checkInUtc.getTime()) / (1000 * 60 * 60)
-  );
+  if (PROTECTED_STATUSES.has(currentStatus)) {
+    return currentStatus;
+  }
 
-  if (workedHours < policy.absentUnderHours) return 'Absent';
-  if (workedHours < policy.halfDayHours) return 'HalfDay';
+  const workedMs = Math.max(0, checkOutUtc.getTime() - checkInUtc.getTime());
+  const workedMinutes = workedMs / (1000 * 60);
+  const workedHours = workedMs / (1000 * 60 * 60);
+
+  if (workedMinutes < policy.minAnomalyMinutes) {
+    return 'HalfDay';
+  }
+
+  if (workedHours < policy.absentUnderHours) {
+    return 'Absent';
+  }
+
+  if (workedHours < policy.halfDayHours) {
+    return 'HalfDay';
+  }
+
   return currentStatus === 'Late' ? 'Late' : 'Present';
 }
