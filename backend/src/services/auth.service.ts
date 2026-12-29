@@ -18,14 +18,20 @@ function generateToken(userId: string, name: string, email: string, role: string
 }
 
 export async function signinUser(data: Signin) {
-  const { email, password } = data;
+  const normalizedEmail = data.email?.trim().toLowerCase();
+  const { password } = data;
 
-  if (!email || !password) {
+  if (!normalizedEmail || !password) {
     throw new AppError('Email and password are required.', 400);
   }
 
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { email: normalizedEmail },
+    include: {
+      employee: {
+        select: { status: true },
+      },
+    },
   });
 
   if (!user) {
@@ -37,12 +43,21 @@ export async function signinUser(data: Signin) {
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (!user.isActive || user.employee?.status === 'Inactive') {
+    throw new AppError('Account is deactivated. Contact an administrator.', 403);
+  }
+
   const updatedUser = await prisma.user.update({
     where: { id: user.id },
     data: { lastLogin: new Date() },
   });
 
-  const token = generateToken(updatedUser.id, updatedUser.name, updatedUser.email, updatedUser.role);
+  const token = generateToken(
+    updatedUser.id,
+    updatedUser.name,
+    updatedUser.email,
+    updatedUser.role
+  );
 
   return {
     user: {
@@ -50,6 +65,7 @@ export async function signinUser(data: Signin) {
       email: updatedUser.email,
       name: updatedUser.name,
       role: updatedUser.role,
+      isActive: updatedUser.isActive,
       lastLogin: updatedUser.lastLogin,
     },
     token,

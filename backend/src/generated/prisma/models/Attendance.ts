@@ -501,10 +501,6 @@ export type EnumAttendanceStatusFieldUpdateOperationsInput = {
   set?: $Enums.AttendanceStatus
 }
 
-export type BoolFieldUpdateOperationsInput = {
-  set?: boolean
-}
-
 export type AttendanceCreateWithoutEmployeeInput = {
   id?: string
   date: Date | string

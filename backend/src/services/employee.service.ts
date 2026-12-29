@@ -48,7 +48,7 @@ export async function getAllEmployees(includeInactive = false) {
     include: {
       department: { select: { id: true, name: true } },
       shift: { select: { id: true, name: true, timeZone: true } },
-      user: { select: { id: true, email: true, role: true } },
+      user: { select: { id: true, email: true, role: true, isActive: true } },
     },
   });
 }
@@ -59,7 +59,7 @@ export async function getEmployeeById(id: string) {
     include: {
       department: { select: { id: true, name: true } },
       shift: { select: { id: true, name: true, timeZone: true } },
-      user: { select: { id: true, email: true, role: true } },
+      user: { select: { id: true, email: true, role: true, isActive: true } },
     },
   });
 
@@ -113,6 +113,7 @@ export async function createEmployee(data: CreateEmployeeWithAccountInput) {
         email,
         passwordHash,
         role: 'User',
+        isActive: true,
       },
     });
 
@@ -133,7 +134,7 @@ export async function createEmployee(data: CreateEmployeeWithAccountInput) {
       include: {
         department: { select: { id: true, name: true } },
         shift: { select: { id: true, name: true, timeZone: true } },
-        user: { select: { id: true, email: true, role: true } },
+        user: { select: { id: true, email: true, role: true, isActive: true } },
       },
     });
   });
@@ -178,12 +179,13 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
         : null;
 
   return prisma.$transaction(async (tx) => {
-    if (employee.userId && (data.firstName || data.lastName || normalizedEmail)) {
+    if (employee.userId && (data.firstName || data.lastName || normalizedEmail || data.status !== undefined)) {
       await tx.user.update({
         where: { id: employee.userId },
         data: {
           name: `${updatedFirstName} ${updatedLastName}`,
           ...(normalizedEmail && { email: normalizedEmail }),
+          ...(data.status !== undefined && { isActive: data.status === 'Active' }),
         },
       });
     }
@@ -206,7 +208,7 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
       include: {
         department: { select: { id: true, name: true } },
         shift: { select: { id: true, name: true, timeZone: true } },
-        user: { select: { id: true, email: true, role: true } },
+        user: { select: { id: true, email: true, role: true, isActive: true } },
       },
     });
   });
@@ -228,17 +230,20 @@ export async function deactivateEmployee(id: string) {
       where: { id },
       data: {
         status: 'Inactive',
-        userId: null,
       },
       include: {
         department: { select: { id: true, name: true } },
         shift: { select: { id: true, name: true, timeZone: true } },
+        user: { select: { id: true, email: true, role: true, isActive: true } },
       },
     });
 
     if (employee.userId) {
-      await tx.user.delete({
+      await tx.user.update({
         where: { id: employee.userId },
+        data: {
+          isActive: false,
+        },
       });
     }
 

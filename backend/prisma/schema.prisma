@@ -41,6 +41,7 @@ model User {
   email               String              @unique @db.VarChar(255)
   passwordHash        String              @map("password_hash") @db.VarChar(255)
   role                Role                @default(User)
+  isActive            Boolean             @default(true) @map("is_active")
   displayTimezoneMode DisplayTimezoneMode @default(auto) @map("display_timezone_mode")
   displayTimezone     String              @default("Asia/Kolkata") @map("display_timezone") @db.VarChar(64)
   lastLogin           DateTime?           @map("last_login") @db.Timestamp(0)
