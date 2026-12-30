@@ -43,7 +43,6 @@ const EMPTY_CREATE_FORM = {
     lastName: "",
     email: "",
     password: "",
-    adminPassword: "",
     phone: "",
     designation: "",
     salary: "",
@@ -195,7 +194,6 @@ export default function EmployeesPage() {
                 lastName: formData.lastName.trim(),
                 email: formData.email.trim(),
                 password: formData.password,
-                adminPassword: formData.adminPassword,
                 phone: formData.phone.trim() || undefined,
                 designation: formData.designation.trim(),
                 salary: formData.salary ? Number(formData.salary) : undefined,
@@ -360,7 +358,7 @@ export default function EmployeesPage() {
                                     Create Employee & Login Account
                                 </h2>
                                 <p className="text-xs text-slate-500">
-                                    Confirm with your admin password to provision a new login account.
+                                    Provision a new employee profile and login account.
                                 </p>
                             </div>
                             <button
@@ -425,22 +423,6 @@ export default function EmployeesPage() {
                                     value={formData.password}
                                     onChange={handleChange}
                                     placeholder="Min 6 characters"
-                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">
-                                    Admin Password *
-                                </label>
-                                <input
-                                    name="adminPassword"
-                                    type="password"
-                                    required
-                                    autoComplete="current-password"
-                                    value={formData.adminPassword}
-                                    onChange={handleChange}
-                                    placeholder="Confirm your admin password"
                                     className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                                 />
                             </div>
