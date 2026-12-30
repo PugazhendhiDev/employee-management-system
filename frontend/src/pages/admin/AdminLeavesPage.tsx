@@ -103,7 +103,10 @@ export default function AdminLeavesPage() {
                       <p className="font-medium text-slate-900">
                         {leave.employee.firstName} {leave.employee.lastName}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
+                        {leave.employee.email}
+                      </p>
+                      <p className="text-xs text-slate-400">
                         {leave.employee.department?.name}
                       </p>
                     </td>
