@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type SubmitEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import api from "../api/axios";
 import { ToastContainer, toast } from "react-toastify";
 
 interface SigninFormData {
@@ -48,8 +49,8 @@ export default function SigninForm({ onAuthSuccess }: SigninFormProps) {
     try {
       setIsSubmitting(true);
 
-      const response = await axios.post(
-        "http://localhost:4000/auth/signin",
+      const response = await api.post(
+        "/auth/signin",
         { email, password },
         { withCredentials: true }
       );
