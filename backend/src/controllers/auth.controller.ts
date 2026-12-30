@@ -1,10 +1,13 @@
 import { Request, Response } from 'express';
 import { signinUser, logoutUser } from '../services/auth.service.ts';
 
+const isProd = process.env.NODE_ENV === 'production';
+
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
+  secure: isProd,
+  sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+  path: '/',
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
@@ -18,7 +21,12 @@ export async function signin(req: Request, res: Response): Promise<void> {
 export async function logout(req: Request, res: Response): Promise<void> {
   await logoutUser(req.user?.userId);
 
-  res.clearCookie('token');
+  res.clearCookie('token', {
+    httpOnly: cookieOptions.httpOnly,
+    secure: cookieOptions.secure,
+    sameSite: cookieOptions.sameSite,
+    path: cookieOptions.path,
+  });
   res.status(200).json({ message: 'Logged out successfully.' });
 }
 
