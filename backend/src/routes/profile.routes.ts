@@ -5,13 +5,12 @@ import {
   changePassword,
   editPreferences,
 } from '../controllers/profile.controller.ts';
-import { verifyToken } from '../middlewares/auth.middleware.ts';
 
 const router = express.Router();
 
-router.get('/', verifyToken, fetchProfile);
-router.put('/', verifyToken, editProfile);
-router.patch('/password', verifyToken, changePassword);
-router.patch('/preferences', verifyToken, editPreferences);
+router.get('/', fetchProfile);
+router.put('/', editProfile);
+router.patch('/password', changePassword);
+router.patch('/preferences', editPreferences);
 
 export default router;

@@ -5,14 +5,13 @@ import {
   editDepartment,
   removeDepartment,
 } from "../controllers/department.controller.ts";
-import { verifyToken } from "../middlewares/auth.middleware.ts";
 import { authorizeRoles } from "../middlewares/role.middleware.ts";
 
 const router = express.Router();
 
-router.get("/", verifyToken, getDepartments);
-router.post("/", verifyToken, authorizeRoles("Admin"), addDepartment);
-router.put("/:id", verifyToken, authorizeRoles("Admin"), editDepartment);
-router.delete("/:id", verifyToken, authorizeRoles("Admin"), removeDepartment);
+router.get("/", getDepartments);
+router.post("/", authorizeRoles("Admin"), addDepartment);
+router.put("/:id", authorizeRoles("Admin"), editDepartment);
+router.delete("/:id", authorizeRoles("Admin"), removeDepartment);
 
 export default router;

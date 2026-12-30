@@ -1,10 +1,13 @@
 import "dotenv/config";
 import express, { Request, Response, NextFunction } from "express";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { AppError } from "./utils/AppError.ts";
+import { prisma } from "./lib/prisma.ts";
+import { verifyToken } from "./middlewares/auth.middleware.ts";
+import { authFloodLimiter, userApiLimiter } from "./middlewares/rateLimit.ts";
 
 import { runAttendanceReconciliation } from "./jobs/attendance-reconcile.job.ts";
 
@@ -38,20 +41,17 @@ app.use(
 
 app.use(cookieParser());
 
+function getIpKey(req: Request): string {
+  return ipKeyGenerator(req.ip ?? "");
+}
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 1000,
   standardHeaders: "draft-8",
   legacyHeaders: false,
+  keyGenerator: (req) => getIpKey(req),
   message: { message: "Too many requests, please try again later." },
-});
-
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: { message: "Too many authentication attempts, please try again later." },
 });
 
 app.use(apiLimiter);
@@ -73,14 +73,20 @@ async function triggerReconciliation() {
   }
 }
 
-app.use("/auth", authLimiter, authRoute);
-app.use("/departments", departmentRoute);
-app.use("/employees", employeeRoute);
-app.use("/leaves", leaveRoute);
-app.use("/attendance", attendanceRoute);
-app.use("/dashboard", dashboardRoute);
-app.use("/profile", profileRoute);
-app.use("/shifts", shiftRoutes);
+app.use("/auth", authFloodLimiter, authRoute);
+
+const protectedApi = express.Router();
+protectedApi.use(verifyToken, userApiLimiter);
+
+protectedApi.use("/departments", departmentRoute);
+protectedApi.use("/employees", employeeRoute);
+protectedApi.use("/leaves", leaveRoute);
+protectedApi.use("/attendance", attendanceRoute);
+protectedApi.use("/dashboard", dashboardRoute);
+protectedApi.use("/profile", profileRoute);
+protectedApi.use("/shifts", shiftRoutes);
+
+app.use(protectedApi);
 
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (err instanceof AppError) {
@@ -114,13 +120,19 @@ function shutdown(signal: string) {
   }, 10_000);
   forceExitTimer.unref();
 
-  server.close((err) => {
+  server.close(async (err) => {
     clearTimeout(forceExitTimer);
     if (err) {
       console.error("Error closing HTTP server:", err);
       process.exit(1);
     }
-    process.exit(0);
+    try {
+      await prisma.$disconnect();
+      process.exit(0);
+    } catch (disconnectErr) {
+      console.error("Error disconnecting Prisma:", disconnectErr);
+      process.exit(1);
+    }
   });
 }
 

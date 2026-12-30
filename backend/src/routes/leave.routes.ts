@@ -5,14 +5,13 @@ import {
   changeLeaveStatus,
   deleteLeaveRequest,
 } from '../controllers/leave.controller.ts';
-import { verifyToken } from '../middlewares/auth.middleware.ts';
 import { authorizeRoles } from '../middlewares/role.middleware.ts';
 
 const router = express.Router();
 
-router.get('/', verifyToken, getLeaves);
-router.post('/', verifyToken, authorizeRoles('User'), createLeaveRequest);
-router.patch('/:id/status', verifyToken, authorizeRoles('Admin'), changeLeaveStatus);
-router.delete('/:id', verifyToken, authorizeRoles('User'), deleteLeaveRequest);
+router.get('/', getLeaves);
+router.post('/', authorizeRoles('User'), createLeaveRequest);
+router.patch('/:id/status', authorizeRoles('Admin'), changeLeaveStatus);
+router.delete('/:id', authorizeRoles('User'), deleteLeaveRequest);
 
 export default router;
