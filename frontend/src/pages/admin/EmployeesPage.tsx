@@ -59,6 +59,27 @@ function getErrorMessage(error: unknown, fallback: string): string {
     return fallback;
 }
 
+function formatJoiningDate(dateStr: string): string {
+    if (!dateStr) return "—";
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return dateStr;
+    return parsed.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+}
+
+function formatSalary(salary: string | null): string {
+    if (salary === null || salary === "") return "—";
+    const numeric = Number(salary);
+    if (Number.isNaN(numeric)) return salary;
+    return numeric.toLocaleString("en-US", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    });
+}
+
 export default function EmployeesPage() {
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -68,6 +89,7 @@ export default function EmployeesPage() {
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [showForm, setShowForm] = useState<boolean>(false);
 
+    const [viewingEmployee, setViewingEmployee] = useState<Employee | null>(null);
     const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
     const [savingEdit, setSavingEdit] = useState<boolean>(false);
     const [editForm, setEditForm] = useState({
@@ -174,6 +196,7 @@ export default function EmployeesPage() {
 
     const openEditModal = (emp: Employee) => {
         const resolvedShiftId = emp.shiftId ?? emp.shift?.id ?? "";
+        setViewingEmployee(null);
         setEditingEmployee(emp);
         setEditForm({
             firstName: emp.firstName,
@@ -247,6 +270,9 @@ export default function EmployeesPage() {
         try {
             await api.delete(`/employees/${id}`);
             toast.success("Employee deactivated.");
+            if (viewingEmployee?.id === id) {
+                setViewingEmployee(null);
+            }
             void fetchEmployees(includeInactive);
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to deactivate."));
@@ -532,6 +558,13 @@ export default function EmployeesPage() {
                                         <td className="py-3.5 px-6 text-right space-x-3 whitespace-nowrap">
                                             <button
                                                 type="button"
+                                                onClick={() => setViewingEmployee(emp)}
+                                                className="text-slate-700 hover:underline font-medium cursor-pointer"
+                                            >
+                                                View
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => openEditModal(emp)}
                                                 className="text-blue-600 hover:underline font-medium cursor-pointer"
                                             >
@@ -554,6 +587,113 @@ export default function EmployeesPage() {
                     </div>
                 )}
             </div>
+
+            {viewingEmployee && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-xl p-6 space-y-5">
+                        <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                            <div>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    {viewingEmployee.firstName} {viewingEmployee.lastName}
+                                </h3>
+                                <p className="text-xs text-slate-500">
+                                    {viewingEmployee.email}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setViewingEmployee(null)}
+                                className="text-sm text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Department</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {viewingEmployee.department?.name ?? "—"}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Designation</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {viewingEmployee.designation || "—"}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Status</dt>
+                                <dd className="mt-0.5">
+                                    <span
+                                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${viewingEmployee.status === "Active"
+                                            ? "bg-emerald-100 text-emerald-700"
+                                            : "bg-slate-200 text-slate-600"
+                                            }`}
+                                    >
+                                        {viewingEmployee.status}
+                                    </span>
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Phone</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {viewingEmployee.phone || "—"}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Shift Policy</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {viewingEmployee.shift?.name ?? "Default from Timezone"}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">
+                                    Effective / Fallback Timezone
+                                </dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {viewingEmployee.shift?.timeZone ?? viewingEmployee.timezone}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Joining Date</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {formatJoiningDate(viewingEmployee.joiningDate)}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-slate-500">Salary</dt>
+                                <dd className="mt-0.5 text-slate-900">
+                                    {formatSalary(viewingEmployee.salary)}
+                                </dd>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <dt className="text-xs font-medium text-slate-500">Employee ID</dt>
+                                <dd className="mt-0.5 font-mono text-xs text-slate-700 break-all">
+                                    {viewingEmployee.id}
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button
+                                type="button"
+                                onClick={() => setViewingEmployee(null)}
+                                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                            >
+                                Close
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => openEditModal(viewingEmployee)}
+                                className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
+                            >
+                                Edit Employee
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {editingEmployee && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

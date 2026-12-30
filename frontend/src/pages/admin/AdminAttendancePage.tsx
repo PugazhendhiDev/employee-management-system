@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { toast, ToastContainer } from 'react-toastify';
 import api from '../../api/axios';
@@ -18,6 +18,7 @@ const COMMON_TIMEZONES = [
 
 type DisplayTzMode = 'auto' | 'manual';
 type ViewerTzMode = 'shift' | DisplayTzMode;
+type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'HalfDay';
 
 interface DisplayTzPrefs {
   mode: DisplayTzMode;
@@ -28,6 +29,10 @@ interface EmployeeOption {
   id: string;
   firstName: string;
   lastName: string;
+  email?: string;
+  status?: 'Active' | 'Inactive';
+  joiningDate?: string | null;
+  createdAt?: string;
   timezone?: string;
   shift?: {
     id: string;
@@ -36,26 +41,24 @@ interface EmployeeOption {
   } | null;
 }
 
-interface AttendanceRow {
+interface AttendanceRecord {
   id: string;
   date: string;
   checkIn: string | null;
   checkOut: string | null;
-  status: 'Present' | 'Absent' | 'Late' | 'HalfDay';
+  status: AttendanceStatus;
   isManualLock?: boolean;
   isAutoClosed?: boolean;
   remarks?: string | null;
-  employee: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    timezone?: string;
-    shift?: {
-      id: string;
-      name: string;
-      timeZone: string;
-    } | null;
-  };
+  employee: EmployeeOption;
+}
+
+interface RosterRow {
+  key: string;
+  employee: EmployeeOption;
+  date: string;
+  record: AttendanceRecord | null;
+  isUnrecorded: boolean;
 }
 
 function getBrowserTimeZone(): string {
@@ -155,6 +158,20 @@ function toIsoOrUndefined(localValue: string, targetDate: string): string | unde
   return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
 }
 
+function getEmployeeStartDateKey(emp: EmployeeOption, shiftZone: string): string | null {
+  const raw = emp.joiningDate || emp.createdAt;
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const zone = isValidTimeZone(shiftZone) ? shiftZone : 'Asia/Kolkata';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(parsed);
+}
+
 function renderTimeCell(
   value: string | null,
   shiftZone: string,
@@ -192,6 +209,14 @@ function renderTimeCell(
   );
 }
 
+const EMPTY_FORM = {
+  status: 'Present' as AttendanceStatus,
+  checkInLocal: '',
+  checkOutLocal: '',
+  lockStatus: false,
+  remarks: '',
+};
+
 export default function AdminAttendancePage() {
   const today = getLocalTodayDate();
   const browserZone = getBrowserTimeZone();
@@ -204,22 +229,15 @@ export default function AdminAttendancePage() {
     () => loadProfileDisplayTzPrefs().manualTimeZone
   );
 
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [dateFilter, setDateFilter] = useState<string>(today);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [rows, setRows] = useState<AttendanceRow[]>([]);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
 
-  const hydratedKeyRef = useRef<string>('');
-
-  const [manualForm, setManualForm] = useState({
-    employeeId: '',
-    status: 'Present' as 'Present' | 'Absent' | 'Late' | 'HalfDay',
-    checkInLocal: '',
-    checkOutLocal: '',
-    lockStatus: false,
-    remarks: '',
-  });
+  const [editingRow, setEditingRow] = useState<RosterRow | null>(null);
+  const [editForm, setEditForm] = useState(EMPTY_FORM);
 
   useEffect(() => {
     const syncPrefs = () => {
@@ -246,14 +264,9 @@ export default function AdminAttendancePage() {
 
   const { min: dtMin, max: dtMax } = getLocalMinMaxDateTime(dateFilter);
 
-  const selectedRow = useMemo(
-    () => rows.find((row) => row.employee.id === manualForm.employeeId) ?? null,
-    [rows, manualForm.employeeId]
-  );
-
   const fetchEmployees = async () => {
     try {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees', { params: { includeInactive: true } });
       const list: EmployeeOption[] = Array.isArray(res.data)
         ? res.data
         : res.data.employees ?? res.data.data ?? [];
@@ -269,10 +282,10 @@ export default function AdminAttendancePage() {
       const clampedDate = clampToTodayDate(selectedDate);
       const res = await api.get(`/attendance?date=${encodeURIComponent(clampedDate)}`);
       const data = res.data;
-      const list: AttendanceRow[] = Array.isArray(data)
+      const list: AttendanceRecord[] = Array.isArray(data)
         ? data
         : data.records ?? data.attendances ?? data.attendance ?? data.data ?? [];
-      setRows(list);
+      setRecords(list);
     } catch {
       toast.error('Failed to load attendance logs.');
     } finally {
@@ -281,80 +294,119 @@ export default function AdminAttendancePage() {
   };
 
   useEffect(() => {
-    fetchEmployees();
+    void fetchEmployees();
   }, []);
 
   useEffect(() => {
-    fetchAttendance(dateFilter);
+    void fetchAttendance(dateFilter);
   }, [dateFilter]);
 
-  useEffect(() => {
-    if (!manualForm.employeeId) {
-      hydratedKeyRef.current = '';
-      return;
+  const rosterRows = useMemo<RosterRow[]>(() => {
+    const recordByEmpId = new Map<string, AttendanceRecord>();
+    for (const rec of records) {
+      recordByEmpId.set(rec.employee.id, rec);
     }
 
-    const key = `${manualForm.employeeId}:${dateFilter}`;
-    if (hydratedKeyRef.current === key) return;
+    const merged: RosterRow[] = [];
+    const seenEmpIds = new Set<string>();
 
-    const existing = rows.find((row) => row.employee.id === manualForm.employeeId);
-    hydratedKeyRef.current = key;
+    for (const emp of employees) {
+      const rec = recordByEmpId.get(emp.id) ?? null;
+      if (emp.status === 'Inactive' && !rec) continue;
 
-    if (!existing) {
-      setManualForm((prev) => ({
-        ...prev,
-        status: 'Present',
-        checkInLocal: '',
-        checkOutLocal: '',
-        lockStatus: false,
-        remarks: '',
-      }));
-      return;
+      const shiftZone = emp.shift?.timeZone || emp.timezone || 'Asia/Kolkata';
+      const startDateKey = getEmployeeStartDateKey(emp, shiftZone);
+      if (!rec && startDateKey && dateFilter < startDateKey) continue;
+
+      seenEmpIds.add(emp.id);
+      merged.push({
+        key: rec?.id ?? `unrecorded:${emp.id}:${dateFilter}`,
+        employee: {
+          ...emp,
+          email: emp.email ?? rec?.employee.email,
+          shift: emp.shift ?? rec?.employee.shift,
+          timezone: emp.timezone ?? rec?.employee.timezone,
+        },
+        date: rec?.date ?? dateFilter,
+        record: rec,
+        isUnrecorded: !rec,
+      });
     }
 
-    setManualForm((prev) => ({
-      ...prev,
-      status: existing.status,
-      checkInLocal: isoToLocalDateTimeInput(existing.checkIn),
-      checkOutLocal: isoToLocalDateTimeInput(existing.checkOut),
-      lockStatus: Boolean(existing.isManualLock),
-      remarks: existing.remarks ?? '',
-    }));
-  }, [manualForm.employeeId, dateFilter, rows]);
+    for (const rec of records) {
+      if (seenEmpIds.has(rec.employee.id)) continue;
+      merged.push({
+        key: rec.id,
+        employee: rec.employee,
+        date: rec.date,
+        record: rec,
+        isUnrecorded: false,
+      });
+    }
+
+    return merged;
+  }, [employees, records, dateFilter]);
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rosterRows;
+    return rosterRows.filter((row) => {
+      const fullName = `${row.employee.firstName} ${row.employee.lastName}`.toLowerCase();
+      const email = (row.employee.email ?? '').toLowerCase();
+      const shiftName = (row.employee.shift?.name ?? '').toLowerCase();
+      const shiftZone = (row.employee.shift?.timeZone || row.employee.timezone || '').toLowerCase();
+      const statusLabel = (row.record?.status ?? 'Not Checked In').toLowerCase();
+      return (
+        fullName.includes(q) ||
+        email.includes(q) ||
+        shiftName.includes(q) ||
+        shiftZone.includes(q) ||
+        statusLabel.includes(q)
+      );
+    });
+  }, [rosterRows, searchQuery]);
+
+  const openEditModal = (row: RosterRow) => {
+    setEditingRow(row);
+    const rec = row.record;
+    setEditForm({
+      status: rec?.status ?? 'Present',
+      checkInLocal: isoToLocalDateTimeInput(rec?.checkIn ?? null),
+      checkOutLocal: isoToLocalDateTimeInput(rec?.checkOut ?? null),
+      lockStatus: Boolean(rec?.isManualLock),
+      remarks: rec?.remarks ?? '',
+    });
+  };
+
+  const closeModal = () => {
+    if (saving) return;
+    setEditingRow(null);
+    setEditForm(EMPTY_FORM);
+  };
 
   const handleRosterDateChange = (value: string) => {
     const clamped = clampToTodayDate(value);
-    hydratedKeyRef.current = '';
     setDateFilter(clamped);
-    setManualForm((prev) => ({
-      ...prev,
-      checkInLocal: prev.checkInLocal ? clampDateTimeToDate(prev.checkInLocal, clamped) : '',
-      checkOutLocal: prev.checkOutLocal
-        ? clampDateTimeToDate(prev.checkOutLocal, clamped)
-        : '',
-    }));
+    setEditingRow(null);
   };
 
-  const handleManualSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const handleEditSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!manualForm.employeeId) {
-      toast.error('Please select an employee.');
-      return;
-    }
+    if (!editingRow) return;
 
     const targetDate = clampToTodayDate(dateFilter);
-    const clampedCheckIn = manualForm.checkInLocal
-      ? clampDateTimeToDate(manualForm.checkInLocal, targetDate)
+    const clampedCheckIn = editForm.checkInLocal
+      ? clampDateTimeToDate(editForm.checkInLocal, targetDate)
       : '';
-    const clampedCheckOut = manualForm.checkOutLocal
-      ? clampDateTimeToDate(manualForm.checkOutLocal, targetDate)
+    const clampedCheckOut = editForm.checkOutLocal
+      ? clampDateTimeToDate(editForm.checkOutLocal, targetDate)
       : '';
 
     const checkInIso = toIsoOrUndefined(clampedCheckIn, targetDate);
     const checkOutIso = toIsoOrUndefined(clampedCheckOut, targetDate);
 
-    const effectiveCheckInIso = checkInIso ?? selectedRow?.checkIn ?? undefined;
-    const effectiveCheckOutIso = checkOutIso ?? selectedRow?.checkOut ?? undefined;
+    const effectiveCheckInIso = checkInIso ?? editingRow.record?.checkIn ?? undefined;
+    const effectiveCheckOutIso = checkOutIso ?? editingRow.record?.checkOut ?? undefined;
 
     if (effectiveCheckOutIso && !effectiveCheckInIso) {
       toast.error('Set Check In before setting Check Out.');
@@ -369,11 +421,11 @@ export default function AdminAttendancePage() {
       return;
     }
 
-    const existingCheckInIso = selectedRow?.checkIn
-      ? new Date(selectedRow.checkIn).toISOString()
+    const existingCheckInIso = editingRow.record?.checkIn
+      ? new Date(editingRow.record.checkIn).toISOString()
       : undefined;
-    const existingCheckOutIso = selectedRow?.checkOut
-      ? new Date(selectedRow.checkOut).toISOString()
+    const existingCheckOutIso = editingRow.record?.checkOut
+      ? new Date(editingRow.record.checkOut).toISOString()
       : undefined;
 
     const checkInToSend =
@@ -381,38 +433,27 @@ export default function AdminAttendancePage() {
     const checkOutToSend =
       checkOutIso && checkOutIso !== existingCheckOutIso ? checkOutIso : undefined;
 
-    setManualForm((prev) => ({
-      ...prev,
-      checkInLocal: clampedCheckIn,
-      checkOutLocal: clampedCheckOut,
-    }));
-
     try {
       setSaving(true);
       await api.post('/attendance/mark', {
-        employeeId: manualForm.employeeId,
+        employeeId: editingRow.employee.id,
         date: targetDate,
-        status: manualForm.status,
+        status: editForm.status,
         checkIn: checkInToSend,
         checkOut: checkOutToSend,
-        lockStatus: manualForm.lockStatus,
-        isManualLock: manualForm.lockStatus,
-        remarks: manualForm.remarks.trim() || null,
+        lockStatus: editForm.lockStatus,
+        isManualLock: editForm.lockStatus,
+        remarks: editForm.remarks.trim() || null,
       });
-      toast.success('Attendance updated.');
+      toast.success(
+        editingRow.isUnrecorded ? 'Attendance record created.' : 'Attendance updated.'
+      );
       await fetchAttendance(targetDate);
-      hydratedKeyRef.current = '';
-      setManualForm({
-        employeeId: '',
-        status: 'Present',
-        checkInLocal: '',
-        checkOutLocal: '',
-        lockStatus: false,
-        remarks: '',
-      });
+      setEditingRow(null);
+      setEditForm(EMPTY_FORM);
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        toast.error(error.response?.data?.message || 'Failed to save override.');
+        toast.error(error.response?.data?.message || 'Failed to save attendance.');
       }
     } finally {
       setSaving(false);
@@ -434,6 +475,15 @@ export default function AdminAttendancePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search name, email, TZ..."
+            aria-label="Search employees"
+            className="w-60 px-3.5 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
+          />
+
           <select
             value={viewerMode}
             onChange={(e) => setViewerMode(e.target.value as ViewerTzMode)}
@@ -471,150 +521,15 @@ export default function AdminAttendancePage() {
         </div>
       </div>
 
-      <form
-        onSubmit={handleManualSubmit}
-        className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-6 gap-4 items-end"
-      >
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-slate-700 mb-1">Employee</label>
-          <select
-            required
-            value={manualForm.employeeId}
-            onChange={(e) => {
-              hydratedKeyRef.current = '';
-              setManualForm((prev) => ({ ...prev, employeeId: e.target.value }));
-            }}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
-          >
-            <option value="" disabled hidden>
-              Select employee
-            </option>
-            {employees.map((emp) => {
-              const tz = emp.shift?.timeZone || emp.timezone || 'Asia/Kolkata';
-              return (
-                <option key={emp.id} value={emp.id}>
-                  {emp.firstName} {emp.lastName} ({tz})
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
-          <select
-            value={manualForm.status}
-            onChange={(e) =>
-              setManualForm((prev) => ({
-                ...prev,
-                status: e.target.value as 'Present' | 'Absent' | 'Late' | 'HalfDay',
-              }))
-            }
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
-          >
-            <option value="Present">Present</option>
-            <option value="Late">Late</option>
-            <option value="HalfDay">HalfDay</option>
-            <option value="Absent">Absent</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Check In</label>
-          <input
-            type="datetime-local"
-            min={dtMin}
-            max={dtMax}
-            value={manualForm.checkInLocal}
-            onChange={(e) =>
-              setManualForm((prev) => ({
-                ...prev,
-                checkInLocal: e.target.value
-                  ? clampDateTimeToDate(e.target.value, dateFilter)
-                  : '',
-              }))
-            }
-            onBlur={(e) =>
-              setManualForm((prev) => ({
-                ...prev,
-                checkInLocal: e.target.value
-                  ? clampDateTimeToDate(e.target.value, dateFilter)
-                  : '',
-              }))
-            }
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Check Out</label>
-          <input
-            type="datetime-local"
-            min={dtMin}
-            max={dtMax}
-            value={manualForm.checkOutLocal}
-            onChange={(e) =>
-              setManualForm((prev) => ({
-                ...prev,
-                checkOutLocal: e.target.value
-                  ? clampDateTimeToDate(e.target.value, dateFilter)
-                  : '',
-              }))
-            }
-            onBlur={(e) =>
-              setManualForm((prev) => ({
-                ...prev,
-                checkOutLocal: e.target.value
-                  ? clampDateTimeToDate(e.target.value, dateFilter)
-                  : '',
-              }))
-            }
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
-          />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={manualForm.lockStatus}
-              onChange={(e) =>
-                setManualForm((prev) => ({ ...prev, lockStatus: e.target.checked }))
-              }
-              className="rounded border-slate-300"
-            />
-            <span className="font-medium">Lock against auto-jobs</span>
-          </label>
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full px-4 py-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 rounded-lg transition cursor-pointer"
-          >
-            {saving ? 'Applying...' : 'Apply Override'}
-          </button>
-        </div>
-
-        <div className="md:col-span-6">
-          <label className="block text-xs font-medium text-slate-700 mb-1">
-            Audit Remarks (optional)
-          </label>
-          <input
-            type="text"
-            value={manualForm.remarks}
-            onChange={(e) =>
-              setManualForm((prev) => ({ ...prev, remarks: e.target.value }))
-            }
-            placeholder="e.g., Verified incident override or approved travel adjustment"
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
-          />
-        </div>
-      </form>
-
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
-          <p className="p-6 text-sm text-slate-500">Loading attendance...</p>
-        ) : rows.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">No attendance records for this date.</p>
+          <p className="p-6 text-sm text-slate-500">Loading attendance roster...</p>
+        ) : filteredRows.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">
+            {searchQuery.trim()
+              ? 'No matching employees for this filter.'
+              : 'No employees found for this date.'}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -625,10 +540,12 @@ export default function AdminAttendancePage() {
                   <th className="py-3 px-6">Check In</th>
                   <th className="py-3 px-6">Check Out</th>
                   <th className="py-3 px-6">Status</th>
+                  <th className="py-3 px-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
-                {rows.map((row) => {
+                {filteredRows.map((row) => {
+                  const rec = row.record;
                   const shiftZone =
                     row.employee.shift?.timeZone ||
                     row.employee.timezone ||
@@ -636,12 +553,15 @@ export default function AdminAttendancePage() {
                   const displayZone = resolvedViewerZone ?? shiftZone;
 
                   return (
-                    <tr key={row.id} className="hover:bg-slate-50">
+                    <tr key={row.key} className="hover:bg-slate-50">
                       <td className="py-3.5 px-6">
                         <div className="font-medium text-slate-900">
                           {row.employee.firstName} {row.employee.lastName}
                         </div>
-                        <div className="text-xs text-slate-500">
+                        {row.employee.email && (
+                          <div className="text-xs text-slate-600">{row.employee.email}</div>
+                        )}
+                        <div className="text-xs text-slate-400">
                           {row.employee.shift?.name || 'Default'} · {shiftZone}
                         </div>
                       </td>
@@ -649,35 +569,48 @@ export default function AdminAttendancePage() {
                         {row.date.slice(0, 10)}
                       </td>
                       <td className="py-3.5 px-6 text-slate-700">
-                        {renderTimeCell(row.checkIn, shiftZone, displayZone)}
+                        {renderTimeCell(rec?.checkIn ?? null, shiftZone, displayZone)}
                       </td>
                       <td className="py-3.5 px-6 text-slate-700">
-                        {renderTimeCell(row.checkOut, shiftZone, displayZone, {
-                          isAutoClosed: row.isAutoClosed,
+                        {renderTimeCell(rec?.checkOut ?? null, shiftZone, displayZone, {
+                          isAutoClosed: rec?.isAutoClosed,
                           isCheckOut: true,
                         })}
                       </td>
                       <td className="py-3.5 px-6">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
-                            {row.status}
-                          </span>
-                          {row.isManualLock && (
+                          {rec ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                              {rec.status}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">
+                              Not Checked In
+                            </span>
+                          )}
+                          {rec?.isManualLock && (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
                               Locked
                             </span>
                           )}
-                          {!row.isManualLock && row.isAutoClosed && (
+                          {!rec?.isManualLock && rec?.isAutoClosed && (
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-100 text-sky-800">
                               Auto-Flagged
                             </span>
                           )}
                         </div>
-                        {row.remarks && (
-                          <div className="mt-1 text-xs text-slate-500">
-                            {row.remarks}
-                          </div>
+                        {rec?.remarks && (
+                          <div className="mt-1 text-xs text-slate-500">{rec.remarks}</div>
                         )}
+                      </td>
+                      <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(row)}
+                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                        >
+                          Edit
+                        </button>
                       </td>
                     </tr>
                   );
@@ -687,6 +620,170 @@ export default function AdminAttendancePage() {
           </div>
         )}
       </div>
+
+      {editingRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit attendance modal"
+        >
+          <form
+            onSubmit={handleEditSubmit}
+            className="w-full max-w-xl bg-white rounded-xl border border-slate-200 shadow-xl p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  {editingRow.employee.firstName} {editingRow.employee.lastName}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {editingRow.employee.email ? `${editingRow.employee.email} · ` : ''}
+                  Shift Date: {dateFilter}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="text-sm text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Status
+                </label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      status: e.target.value as AttendanceStatus,
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+                >
+                  <option value="Present">Present</option>
+                  <option value="Late">Late</option>
+                  <option value="HalfDay">HalfDay</option>
+                  <option value="Absent">Absent</option>
+                </select>
+              </div>
+
+              <div className="flex items-end pb-2">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editForm.lockStatus}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, lockStatus: e.target.checked }))
+                    }
+                    className="rounded border-slate-300"
+                  />
+                  <span className="font-medium">Lock against auto-jobs</span>
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Check In
+                </label>
+                <input
+                  type="datetime-local"
+                  min={dtMin}
+                  max={dtMax}
+                  value={editForm.checkInLocal}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      checkInLocal: e.target.value
+                        ? clampDateTimeToDate(e.target.value, dateFilter)
+                        : '',
+                    }))
+                  }
+                  onBlur={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      checkInLocal: e.target.value
+                        ? clampDateTimeToDate(e.target.value, dateFilter)
+                        : '',
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Check Out
+                </label>
+                <input
+                  type="datetime-local"
+                  min={dtMin}
+                  max={dtMax}
+                  value={editForm.checkOutLocal}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      checkOutLocal: e.target.value
+                        ? clampDateTimeToDate(e.target.value, dateFilter)
+                        : '',
+                    }))
+                  }
+                  onBlur={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      checkOutLocal: e.target.value
+                        ? clampDateTimeToDate(e.target.value, dateFilter)
+                        : '',
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Audit Remarks (optional)
+                </label>
+                <input
+                  type="text"
+                  value={editForm.remarks}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, remarks: e.target.value }))
+                  }
+                  placeholder="e.g., Verified incident override or approved travel adjustment"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 rounded-lg cursor-pointer"
+              >
+                {saving
+                  ? 'Saving...'
+                  : editingRow.isUnrecorded
+                    ? 'Create & Save'
+                    : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
