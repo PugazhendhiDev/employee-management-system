@@ -175,6 +175,21 @@ export async function updateEmployee(id: string, data: UpdateEmployeeInput) {
   }
 
   const normalizedEmail = data.email?.trim().toLowerCase();
+
+  if (normalizedEmail && normalizedEmail !== employee.email) {
+    const [existingEmployee, existingUser] = await Promise.all([
+      prisma.employee.findUnique({ where: { email: normalizedEmail } }),
+      prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    ]);
+
+    const conflictsEmployee = existingEmployee && existingEmployee.id !== employee.id;
+    const conflictsUser = existingUser && existingUser.id !== employee.userId;
+
+    if (conflictsEmployee || conflictsUser) {
+      throw new AppError('An account or employee with this email already exists.', 409);
+    }
+  }
+
   const updatedFirstName = data.firstName?.trim() ?? employee.firstName;
   const updatedLastName = data.lastName?.trim() ?? employee.lastName;
   const trimmedPhone = data.phone?.trim();
@@ -236,7 +251,16 @@ export async function deactivateEmployee(id: string) {
   }
 
   return prisma.$transaction(async (tx) => {
-    const updatedEmployee = await tx.employee.update({
+    if (employee.userId) {
+      await tx.user.update({
+        where: { id: employee.userId },
+        data: {
+          isActive: false,
+        },
+      });
+    }
+
+    return tx.employee.update({
       where: { id },
       data: {
         status: 'Inactive',
@@ -247,16 +271,5 @@ export async function deactivateEmployee(id: string) {
         user: { select: { id: true, email: true, role: true, isActive: true } },
       },
     });
-
-    if (employee.userId) {
-      await tx.user.update({
-        where: { id: employee.userId },
-        data: {
-          isActive: false,
-        },
-      });
-    }
-
-    return updatedEmployee;
   });
 }

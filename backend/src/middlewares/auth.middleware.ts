@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../utils/AppError.ts';
+import { prisma } from '../lib/prisma.ts';
 
 export interface JwtUserPayload {
   userId: string;
@@ -17,7 +18,11 @@ declare global {
   }
 }
 
-export function verifyToken(req: Request, res: Response, next: NextFunction): void {
+export async function verifyToken(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
   const authHeader = req.headers.authorization;
   const bearerToken = authHeader?.startsWith('Bearer ')
     ? authHeader.split(' ')[1]
@@ -26,40 +31,72 @@ export function verifyToken(req: Request, res: Response, next: NextFunction): vo
   const token = req.cookies?.token || bearerToken;
 
   if (!token) {
-    throw new AppError('Access denied. No token provided.', 401);
+    next(new AppError('Access denied. No token provided.', 401));
+    return;
   }
 
   const secret = process.env.JWT_SECRET;
   if (!secret) {
-    throw new AppError('JWT_SECRET is not configured on the server.', 500);
+    next(new AppError('JWT_SECRET is not configured on the server.', 500));
+    return;
   }
 
   try {
     const decoded = jwt.verify(token, secret);
 
     if (
-      typeof decoded === 'object' &&
-      decoded !== null &&
-      'userId' in decoded &&
-      'name' in decoded &&
-      'email' in decoded &&
-      'role' in decoded
+      typeof decoded !== 'object' ||
+      decoded === null ||
+      !('userId' in decoded) ||
+      !('name' in decoded) ||
+      !('email' in decoded) ||
+      !('role' in decoded)
     ) {
-      req.user = {
-        userId: String(decoded.userId),
-        name: String(decoded.name),
-        email: String(decoded.email),
-        role: String(decoded.role),
-      };
-      next();
+      next(new AppError('Invalid token payload.', 401));
       return;
     }
 
-    throw new AppError('Invalid token payload.', 401);
+    const userId = String(decoded.userId);
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        employee: {
+          select: {
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      next(new AppError('User account no longer exists.', 401));
+      return;
+    }
+
+    if (!user.isActive || user.employee?.status === 'Inactive') {
+      next(new AppError('Account has been deactivated.', 403));
+      return;
+    }
+
+    req.user = {
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+
+    next();
   } catch (err) {
     if (err instanceof AppError) {
-      throw err;
+      next(err);
+      return;
     }
-    throw new AppError('Invalid or expired token.', 401);
+    next(new AppError('Invalid or expired token.', 401));
   }
 }
