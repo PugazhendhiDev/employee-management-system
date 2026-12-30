@@ -598,8 +598,8 @@ export default function EmployeesPage() {
                         {searchQuery.trim()
                             ? "No matching employees found."
                             : onlyInactive
-                              ? "No inactive (former) employees found."
-                              : "No active employees found."}
+                                ? "No inactive (former) employees found."
+                                : "No active employees found."}
                     </p>
                 ) : (
                     <div className="overflow-x-auto">
