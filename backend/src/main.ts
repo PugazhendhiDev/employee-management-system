@@ -28,9 +28,7 @@ app.set("trust proxy", 1);
 app.use(helmet());
 app.use(express.json({ limit: "1mb" }));
 
-const allowedOrigins: string[] = [
-  "http://localhost:5173",
-];
+const allowedOrigins: string[] = process.env.ALLOWED_ORIGINS?.split(",").map(origin => origin.trim()) ?? [];
 
 app.use(
   cors({
