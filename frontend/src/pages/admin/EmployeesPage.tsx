@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
@@ -43,6 +43,7 @@ const EMPTY_CREATE_FORM = {
     lastName: "",
     email: "",
     password: "",
+    adminPassword: "",
     phone: "",
     designation: "",
     salary: "",
@@ -84,10 +85,11 @@ export default function EmployeesPage() {
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [departments, setDepartments] = useState<Department[]>([]);
     const [shifts, setShifts] = useState<Shift[]>([]);
-    const [includeInactive, setIncludeInactive] = useState<boolean>(false);
+    const [onlyInactive, setOnlyInactive] = useState<boolean>(false);
+    const [searchQuery, setSearchQuery] = useState<string>("");
     const [loading, setLoading] = useState<boolean>(true);
     const [submitting, setSubmitting] = useState<boolean>(false);
-    const [showForm, setShowForm] = useState<boolean>(false);
+    const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
 
     const [viewingEmployee, setViewingEmployee] = useState<Employee | null>(null);
     const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
@@ -138,13 +140,27 @@ export default function EmployeesPage() {
     };
 
     useEffect(() => {
-        void fetchEmployees(includeInactive);
-    }, [includeInactive]);
+        void fetchEmployees(onlyInactive);
+    }, [onlyInactive]);
 
     useEffect(() => {
         void fetchDepartments();
         void fetchShifts();
     }, []);
+
+    const filteredEmployees = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+
+        return employees.filter((emp) => {
+            if (onlyInactive && emp.status !== "Inactive") return false;
+            if (!onlyInactive && emp.status === "Inactive") return false;
+
+            if (!q) return true;
+            const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
+            const email = emp.email.toLowerCase();
+            return fullName.includes(q) || email.includes(q);
+        });
+    }, [employees, onlyInactive, searchQuery]);
 
     const handleChange = (
         e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -164,6 +180,11 @@ export default function EmployeesPage() {
         setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
+    const closeCreateModal = () => {
+        if (submitting) return;
+        setShowCreateModal(false);
+    };
+
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
@@ -174,6 +195,7 @@ export default function EmployeesPage() {
                 lastName: formData.lastName.trim(),
                 email: formData.email.trim(),
                 password: formData.password,
+                adminPassword: formData.adminPassword,
                 phone: formData.phone.trim() || undefined,
                 designation: formData.designation.trim(),
                 salary: formData.salary ? Number(formData.salary) : undefined,
@@ -185,8 +207,8 @@ export default function EmployeesPage() {
 
             toast.success("Employee and user account created!");
             setFormData(EMPTY_CREATE_FORM);
-            setShowForm(false);
-            void fetchEmployees(includeInactive);
+            setShowCreateModal(false);
+            void fetchEmployees(onlyInactive);
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to create employee."));
         } finally {
@@ -195,8 +217,9 @@ export default function EmployeesPage() {
     };
 
     const openEditModal = (emp: Employee) => {
-        const resolvedShiftId = emp.shiftId ?? emp.shift?.id ?? "";
+        setShowCreateModal(false);
         setViewingEmployee(null);
+        const resolvedShiftId = emp.shiftId ?? emp.shift?.id ?? "";
         setEditingEmployee(emp);
         setEditForm({
             firstName: emp.firstName,
@@ -250,7 +273,7 @@ export default function EmployeesPage() {
 
             toast.success("Employee shift & timezone updated.");
             setEditingEmployee(null);
-            void fetchEmployees(includeInactive);
+            void fetchEmployees(onlyInactive);
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to update employee."));
         } finally {
@@ -273,7 +296,7 @@ export default function EmployeesPage() {
             if (viewingEmployee?.id === id) {
                 setViewingEmployee(null);
             }
-            void fetchEmployees(includeInactive);
+            void fetchEmployees(onlyInactive);
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to deactivate."));
         }
@@ -286,214 +309,274 @@ export default function EmployeesPage() {
         <div className="space-y-6">
             <ToastContainer />
             <div className="flex flex-wrap items-center justify-between gap-4">
-                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <div className="flex flex-wrap items-center gap-4">
                     <input
-                        type="checkbox"
-                        checked={includeInactive}
-                        onChange={(e) => setIncludeInactive(e.target.checked)}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search name or email..."
+                        aria-label="Search employees by name or email"
+                        className="w-64 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
                     />
-                    <span>Show inactive (former) employees</span>
-                </label>
+
+                    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={onlyInactive}
+                            onChange={(e) => setOnlyInactive(e.target.checked)}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span>Show inactive (former) employees</span>
+                    </label>
+                </div>
 
                 <button
                     type="button"
-                    onClick={() => setShowForm((prev) => !prev)}
+                    onClick={() => {
+                        setViewingEmployee(null);
+                        setEditingEmployee(null);
+                        setShowCreateModal(true);
+                    }}
                     className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition cursor-pointer"
                 >
-                    {showForm ? "Close Form" : "+ Create Employee"}
+                    + Create Employee
                 </button>
             </div>
 
-            {showForm && (
-                <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-                    <h2 className="text-base font-semibold text-slate-900 mb-4">
-                        Create Employee & Login Account
-                    </h2>
+            {showCreateModal && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Create employee modal"
+                >
                     <form
                         onSubmit={handleSubmit}
-                        className="grid grid-cols-1 md:grid-cols-3 gap-4"
+                        className="w-full max-w-3xl bg-white rounded-xl border border-slate-200 shadow-xl p-6 space-y-5 my-auto"
                     >
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                First Name *
-                            </label>
-                            <input
-                                name="firstName"
-                                required
-                                value={formData.firstName}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Last Name *
-                            </label>
-                            <input
-                                name="lastName"
-                                required
-                                value={formData.lastName}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Email (Login ID) *
-                            </label>
-                            <input
-                                name="email"
-                                type="email"
-                                required
-                                value={formData.email}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Initial Password *
-                            </label>
-                            <input
-                                name="password"
-                                type="password"
-                                required
-                                minLength={6}
-                                value={formData.password}
-                                onChange={handleChange}
-                                placeholder="Min 6 characters"
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Department *
-                            </label>
-                            <select
-                                name="departmentId"
-                                required
-                                value={formData.departmentId}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                            >
-                                <option value="" disabled>
-                                    Select department
-                                </option>
-                                {departments.map((dept) => (
-                                    <option key={dept.id} value={dept.id}>
-                                        {dept.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Designation *
-                            </label>
-                            <input
-                                name="designation"
-                                required
-                                value={formData.designation}
-                                onChange={handleChange}
-                                placeholder="e.g. Software Engineer"
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Shift Policy
-                            </label>
-                            <select
-                                name="shiftId"
-                                value={formData.shiftId}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                            >
-                                <option value="">Default from Timezone</option>
-                                {shifts.map((shift) => (
-                                    <option key={shift.id} value={shift.id}>
-                                        {shift.name} ({shift.timeZone})
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Shift / Fallback Timezone *
-                            </label>
-                            <select
-                                name="timezone"
-                                required
-                                disabled={isCreateShiftLocked}
-                                value={formData.timezone}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
-                            >
-                                {TIMEZONE_OPTIONS.map((tz) => (
-                                    <option key={tz.value} value={tz.value}>
-                                        {tz.label}
-                                    </option>
-                                ))}
-                            </select>
-                            {isCreateShiftLocked && (
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Governed by the selected shift policy.
+                        <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                            <div>
+                                <h2 className="text-base font-semibold text-slate-900">
+                                    Create Employee & Login Account
+                                </h2>
+                                <p className="text-xs text-slate-500">
+                                    Confirm with your admin password to provision a new login account.
                                 </p>
-                            )}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closeCreateModal}
+                                className="text-sm text-slate-500 hover:text-slate-800 cursor-pointer"
+                            >
+                                ✕
+                            </button>
                         </div>
 
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Phone
-                            </label>
-                            <input
-                                name="phone"
-                                value={formData.phone}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    First Name *
+                                </label>
+                                <input
+                                    name="firstName"
+                                    required
+                                    value={formData.firstName}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Last Name *
+                                </label>
+                                <input
+                                    name="lastName"
+                                    required
+                                    value={formData.lastName}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Email (Login ID) *
+                                </label>
+                                <input
+                                    name="email"
+                                    type="email"
+                                    required
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Initial Password *
+                                </label>
+                                <input
+                                    name="password"
+                                    type="password"
+                                    required
+                                    minLength={6}
+                                    value={formData.password}
+                                    onChange={handleChange}
+                                    placeholder="Min 6 characters"
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Admin Password *
+                                </label>
+                                <input
+                                    name="adminPassword"
+                                    type="password"
+                                    required
+                                    autoComplete="current-password"
+                                    value={formData.adminPassword}
+                                    onChange={handleChange}
+                                    placeholder="Confirm your admin password"
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Department *
+                                </label>
+                                <select
+                                    name="departmentId"
+                                    required
+                                    value={formData.departmentId}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="" disabled>
+                                        Select department
+                                    </option>
+                                    {departments.map((dept) => (
+                                        <option key={dept.id} value={dept.id}>
+                                            {dept.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Designation *
+                                </label>
+                                <input
+                                    name="designation"
+                                    required
+                                    value={formData.designation}
+                                    onChange={handleChange}
+                                    placeholder="e.g. Software Engineer"
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Shift Policy
+                                </label>
+                                <select
+                                    name="shiftId"
+                                    value={formData.shiftId}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                                >
+                                    <option value="">Default from Timezone</option>
+                                    {shifts.map((shift) => (
+                                        <option key={shift.id} value={shift.id}>
+                                            {shift.name} ({shift.timeZone})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Shift / Fallback Timezone *
+                                </label>
+                                <select
+                                    name="timezone"
+                                    required
+                                    disabled={isCreateShiftLocked}
+                                    value={formData.timezone}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                                >
+                                    {TIMEZONE_OPTIONS.map((tz) => (
+                                        <option key={tz.value} value={tz.value}>
+                                            {tz.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {isCreateShiftLocked && (
+                                    <p className="text-xs text-slate-500 mt-1">
+                                        Governed by the selected shift policy.
+                                    </p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Phone
+                                </label>
+                                <input
+                                    name="phone"
+                                    value={formData.phone}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Salary
+                                </label>
+                                <input
+                                    name="salary"
+                                    type="number"
+                                    min={0}
+                                    value={formData.salary}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    Joining Date
+                                </label>
+                                <input
+                                    name="joiningDate"
+                                    type="date"
+                                    value={formData.joiningDate}
+                                    onChange={handleChange}
+                                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                                />
+                            </div>
                         </div>
 
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Salary
-                            </label>
-                            <input
-                                name="salary"
-                                type="number"
-                                min={0}
-                                value={formData.salary}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                Joining Date
-                            </label>
-                            <input
-                                name="joiningDate"
-                                type="date"
-                                value={formData.joiningDate}
-                                onChange={handleChange}
-                                className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                            />
-                        </div>
-
-                        <div className="md:col-span-3 flex justify-end pt-2">
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <button
+                                type="button"
+                                onClick={closeCreateModal}
+                                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                            >
+                                Cancel
+                            </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg transition cursor-pointer"
+                                className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg transition cursor-pointer"
                             >
                                 {submitting ? "Creating..." : "Create Employee"}
                             </button>
@@ -504,12 +587,20 @@ export default function EmployeesPage() {
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
-                    <h2 className="text-base font-semibold text-slate-900">Employees</h2>
+                    <h2 className="text-base font-semibold text-slate-900">
+                        {onlyInactive ? "Former Employees" : "Employees"}
+                    </h2>
                 </div>
                 {loading ? (
                     <p className="p-6 text-sm text-slate-500">Loading employees...</p>
-                ) : employees.length === 0 ? (
-                    <p className="p-6 text-sm text-slate-500">No employees found.</p>
+                ) : filteredEmployees.length === 0 ? (
+                    <p className="p-6 text-sm text-slate-500">
+                        {searchQuery.trim()
+                            ? "No matching employees found."
+                            : onlyInactive
+                              ? "No inactive (former) employees found."
+                              : "No active employees found."}
+                    </p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
@@ -525,7 +616,7 @@ export default function EmployeesPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200 text-sm">
-                                {employees.map((emp) => (
+                                {filteredEmployees.map((emp) => (
                                     <tr key={emp.id} className="hover:bg-slate-50">
                                         <td className="py-3.5 px-6 font-medium text-slate-900">
                                             {emp.firstName} {emp.lastName}
