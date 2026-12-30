@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
@@ -22,6 +22,7 @@ interface LeaveRequest {
 export default function AdminLeavesPage() {
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
 
   const fetchLeaves = async () => {
@@ -29,7 +30,7 @@ export default function AdminLeavesPage() {
       setLoading(true);
       const url = statusFilter ? `/leaves?status=${statusFilter}` : "/leaves";
       const res = await api.get(url);
-      setLeaves(res.data.leaves);
+      setLeaves(res.data.leaves ?? []);
     } catch {
       toast.error("Failed to load leave requests.");
     } finally {
@@ -38,8 +39,28 @@ export default function AdminLeavesPage() {
   };
 
   useEffect(() => {
-    fetchLeaves();
+    void fetchLeaves();
   }, [statusFilter]);
+
+  const filteredLeaves = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return leaves;
+    return leaves.filter((leave) => {
+      const fullName =
+        `${leave.employee.firstName} ${leave.employee.lastName}`.toLowerCase();
+      const email = leave.employee.email.toLowerCase();
+      const department = (leave.employee.department?.name ?? "").toLowerCase();
+      const type = leave.type.toLowerCase();
+      const reason = leave.reason.toLowerCase();
+      return (
+        fullName.includes(q) ||
+        email.includes(q) ||
+        department.includes(q) ||
+        type.includes(q) ||
+        reason.includes(q)
+      );
+    });
+  }, [leaves, searchQuery]);
 
   const handleStatusUpdate = async (
     id: string,
@@ -48,7 +69,7 @@ export default function AdminLeavesPage() {
     try {
       await api.patch(`/leaves/${id}/status`, { status });
       toast.success(`Leave ${status.toLowerCase()} successfully.`);
-      fetchLeaves();
+      void fetchLeaves();
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(error.response?.data?.message || "Failed to update leave.");
@@ -58,9 +79,9 @@ export default function AdminLeavesPage() {
 
   return (
     <div className="space-y-6">
-      <ToastContainer/>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <ToastContainer />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
           {["", "Pending", "Approved", "Rejected"].map((status) => (
             <button
               key={status || "ALL"}
@@ -76,13 +97,26 @@ export default function AdminLeavesPage() {
             </button>
           ))}
         </div>
+
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search employee, email, dept, reason..."
+          aria-label="Search leave requests"
+          className="w-72 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
           <p className="p-6 text-sm text-slate-500">Loading leaves...</p>
-        ) : leaves.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">No leave requests found.</p>
+        ) : filteredLeaves.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">
+            {searchQuery.trim()
+              ? "No matching leave requests found."
+              : "No leave requests found."}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -97,7 +131,7 @@ export default function AdminLeavesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
-                {leaves.map((leave) => (
+                {filteredLeaves.map((leave) => (
                   <tr key={leave.id} className="hover:bg-slate-50">
                     <td className="py-3.5 px-6">
                       <p className="font-medium text-slate-900">
@@ -106,7 +140,7 @@ export default function AdminLeavesPage() {
                       <p className="text-xs text-slate-600">
                         {leave.employee.email}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500">
                         {leave.employee.department?.name}
                       </p>
                     </td>
