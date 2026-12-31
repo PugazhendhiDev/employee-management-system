@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma.ts';
-import { Role } from '../generated/prisma/client.ts';
+import { Prisma, Role } from '../generated/prisma/client.ts';
 import { verifyToken } from '../middlewares/auth.middleware.ts';
 import { requireRoles } from '../middlewares/rbac.middleware.ts';
 import { AppError } from '../utils/AppError.ts';
@@ -25,6 +25,36 @@ function slugify(input: string): string {
 
 function readParam(val: string | string[] | undefined): string {
   return Array.isArray(val) ? val[0] ?? '' : val ?? '';
+}
+
+async function syncOrganizationUsersAccess(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  isActive: boolean
+): Promise<void> {
+  await tx.user.updateMany({
+    where: {
+      organizationId,
+      role: { not: Role.PlatformAdmin },
+    },
+    data: { isActive },
+  });
+}
+
+async function syncBranchUsersAccess(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  branchId: string,
+  isActive: boolean
+): Promise<void> {
+  await tx.user.updateMany({
+    where: {
+      organizationId,
+      branchId,
+      role: { in: [Role.BranchAdmin, Role.User] },
+    },
+    data: { isActive },
+  });
 }
 
 router.get('/organizations', async (_req: Request, res: Response, next: NextFunction) => {
@@ -158,7 +188,14 @@ router.post('/organizations', async (req: Request, res: Response, next: NextFunc
 router.patch('/organizations/:id/status', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = readParam(req.params.id);
-    const { isActive } = req.body ?? {};
+    const body = req.body ?? {};
+
+    const isActive =
+      typeof body.isActive === 'boolean'
+        ? body.isActive
+        : typeof body.status === 'string'
+          ? body.status.toLowerCase() === 'active'
+          : undefined;
 
     if (!id) {
       throw new AppError('Organization id is required.', 400);
@@ -168,15 +205,29 @@ router.patch('/organizations/:id/status', async (req: Request, res: Response, ne
       throw new AppError('isActive must be a boolean.', 400);
     }
 
-    const organization = await prisma.organization.update({
+    const existing = await prisma.organization.findUnique({
       where: { id },
-      data: { isActive },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        isActive: true,
-      },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new AppError('Organization not found.', 404);
+    }
+
+    const organization = await prisma.$transaction(async (tx) => {
+      const updated = await tx.organization.update({
+        where: { id },
+        data: { isActive },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          isActive: true,
+        },
+      });
+
+      await syncOrganizationUsersAccess(tx, id, isActive);
+
+      return updated;
     });
 
     res.json({ organization });
@@ -316,17 +367,23 @@ router.patch(
         throw new AppError('Branch not found.', 404);
       }
 
-      const branch = await prisma.branch.update({
-        where: { id: branchId },
-        data: { isActive },
-        select: {
-          id: true,
-          name: true,
-          city: true,
-          timezone: true,
-          isActive: true,
-          organizationId: true,
-        },
+      const branch = await prisma.$transaction(async (tx) => {
+        const updated = await tx.branch.update({
+          where: { id: branchId },
+          data: { isActive },
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            timezone: true,
+            isActive: true,
+            organizationId: true,
+          },
+        });
+
+        await syncBranchUsersAccess(tx, organizationId, branchId, isActive);
+
+        return updated;
       });
 
       res.json({ branch });
