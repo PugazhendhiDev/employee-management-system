@@ -12,7 +12,7 @@ interface SidebarProps {
 
 export const platformMenuItems: MenuItem[] = [
   {
-    key: "/platform/organizations",
+    key: "/organizations",
     icon: "",
     label: "Organizations",
   },
