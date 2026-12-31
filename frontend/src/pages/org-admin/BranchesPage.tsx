@@ -21,18 +21,12 @@ interface BranchFormState {
   name: string;
   city: string;
   timezone: string;
-  adminName: string;
-  adminEmail: string;
-  adminPassword: string;
 }
 
 const INITIAL_FORM: BranchFormState = {
   name: '',
-  city: 'Chennai',
+  city: '',
   timezone: 'Asia/Kolkata',
-  adminName: '',
-  adminEmail: '',
-  adminPassword: '',
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -87,6 +81,17 @@ export default function BranchesPage() {
     );
   }, [branches, searchQuery]);
 
+  const openCreateModal = () => {
+    setForm(INITIAL_FORM);
+    setCreateOpen(true);
+  };
+
+  const closeCreateModal = () => {
+    if (saving) return;
+    setCreateOpen(false);
+    setForm(INITIAL_FORM);
+  };
+
   const handleCreateSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     try {
@@ -95,13 +100,6 @@ export default function BranchesPage() {
         name: form.name.trim(),
         city: form.city.trim() || undefined,
         timezone: form.timezone,
-        ...(form.adminEmail.trim()
-          ? {
-              adminName: form.adminName.trim() || undefined,
-              adminEmail: form.adminEmail.trim(),
-              adminPassword: form.adminPassword || undefined,
-            }
-          : {}),
       });
       toast.success('Branch created.');
       setCreateOpen(false);
@@ -123,6 +121,12 @@ export default function BranchesPage() {
     });
   };
 
+  const closeEditModal = () => {
+    if (savingEdit) return;
+    setEditingBranch(null);
+    setEditForm({ name: '', city: '', timezone: 'Asia/Kolkata' });
+  };
+
   const handleEditSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingBranch) return;
@@ -135,6 +139,7 @@ export default function BranchesPage() {
       });
       toast.success('Branch updated.');
       setEditingBranch(null);
+      setEditForm({ name: '', city: '', timezone: 'Asia/Kolkata' });
       await fetchBranches();
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Failed to update branch.'));
@@ -173,7 +178,7 @@ export default function BranchesPage() {
         <div>
           <h1 className="text-lg font-semibold text-slate-900">Branches</h1>
           <p className="text-sm text-slate-500">
-            Manage organization branches, timezones, and optional branch admins.
+            Manage organization branches and timezones.
           </p>
         </div>
 
@@ -188,7 +193,7 @@ export default function BranchesPage() {
           />
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
+            onClick={openCreateModal}
             className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition cursor-pointer"
           >
             + Add Branch
@@ -307,36 +312,13 @@ export default function BranchesPage() {
                   </option>
                 ))}
               </select>
-              <input
-                placeholder="Branch Admin Name (optional)"
-                value={form.adminName}
-                onChange={(e) => setForm({ ...form, adminName: e.target.value })}
-                className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-              <input
-                type="email"
-                placeholder="Branch Admin Email (optional)"
-                value={form.adminEmail}
-                onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
-                className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-              <input
-                type="password"
-                minLength={6}
-                placeholder="Branch Admin Password (if assigning)"
-                value={form.adminPassword}
-                onChange={(e) =>
-                  setForm({ ...form, adminPassword: e.target.value })
-                }
-                className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg sm:col-span-2"
-              />
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setCreateOpen(false)}
+                onClick={closeCreateModal}
                 className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
               >
                 Cancel
@@ -399,7 +381,7 @@ export default function BranchesPage() {
               <button
                 type="button"
                 disabled={savingEdit}
-                onClick={() => setEditingBranch(null)}
+                onClick={closeEditModal}
                 className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
               >
                 Cancel

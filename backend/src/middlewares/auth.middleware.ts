@@ -72,6 +72,9 @@ export async function verifyToken(
         organization: {
           select: { isActive: true },
         },
+        branch: {
+          select: { isActive: true },
+        },
         employee: {
           select: { status: true },
         },
@@ -84,17 +87,29 @@ export async function verifyToken(
     }
 
     if (!user.isActive || user.employee?.status === 'Inactive') {
+      res.clearCookie('token');
       next(new AppError('Account has been deactivated.', 403));
       return;
     }
 
     if (user.role !== Role.PlatformAdmin) {
       if (!user.organizationId || !user.organization) {
+        res.clearCookie('token');
         next(new AppError('Organization scope is missing.', 403));
         return;
       }
       if (!user.organization.isActive) {
+        res.clearCookie('token');
         next(new AppError('Organization has been suspended.', 403));
+        return;
+      }
+      if (
+        user.role !== Role.OrgAdmin &&
+        user.branch &&
+        !user.branch.isActive
+      ) {
+        res.clearCookie('token');
+        next(new AppError('Branch has been suspended. Contact your administrator.', 403));
         return;
       }
     }

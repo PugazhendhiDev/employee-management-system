@@ -43,6 +43,9 @@ export async function signinUser(data: Signin) {
       organization: {
         select: { isActive: true },
       },
+      branch: {
+        select: { isActive: true },
+      },
     },
   });
 
@@ -61,6 +64,15 @@ export async function signinUser(data: Signin) {
 
   if (user.role !== 'PlatformAdmin' && user.organization && !user.organization.isActive) {
     throw new AppError('Organization is suspended. Contact platform support.', 403);
+  }
+
+  if (
+    user.role !== 'PlatformAdmin' &&
+    user.role !== 'OrgAdmin' &&
+    user.branch &&
+    !user.branch.isActive
+  ) {
+    throw new AppError('Branch is suspended. Contact your administrator.', 403);
   }
 
   const updatedUser = await prisma.user.update({
