@@ -9,6 +9,12 @@ type UserRole = "User" | "BranchAdmin" | "OrgAdmin";
 interface Department {
     id: string;
     name: string;
+    branchId?: string | null;
+    branch?: {
+        id: string;
+        name: string;
+        city?: string | null;
+    } | null;
 }
 
 interface Branch {
@@ -55,6 +61,7 @@ interface Employee {
     department: {
         id: string;
         name: string;
+        branchId?: string | null;
     };
 }
 
@@ -82,6 +89,21 @@ const EMPTY_CREATE_FORM = {
 
 function getEmployeeRole(emp: Employee): UserRole {
     return emp.user?.role ?? emp.role ?? "User";
+}
+
+function getDepartmentBranchId(dept: Department): string | null {
+    return dept.branchId ?? dept.branch?.id ?? null;
+}
+
+function getDepartmentsForBranch(
+    departments: Department[],
+    branchId: string | null | undefined
+): Department[] {
+    return departments.filter((dept) => {
+        const deptBranchId = getDepartmentBranchId(dept);
+        if (!deptBranchId) return true; // Org-wide department
+        return Boolean(branchId) && deptBranchId === branchId;
+    });
 }
 
 function getRoleBadgeStyle(role: UserRole): string {
@@ -163,6 +185,35 @@ export default function EmployeesPage() {
         }
         return selectedBranchId || undefined;
     }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
+
+    const createTargetBranchId = useMemo(() => {
+        if (isBranchAdmin) return currentUser?.branchId ?? "";
+        if (formData.role === "OrgAdmin") return "";
+        return formData.branchId || selectedBranchId || "";
+    }, [isBranchAdmin, currentUser?.branchId, formData.role, formData.branchId, selectedBranchId]);
+
+    const createDepartments = useMemo(
+        () => getDepartmentsForBranch(departments, createTargetBranchId),
+        [departments, createTargetBranchId]
+    );
+
+    const editTargetBranchId = useMemo(() => {
+        if (isBranchAdmin) return currentUser?.branchId ?? "";
+        if (editForm.role === "OrgAdmin") return "";
+        return editForm.branchId || "";
+    }, [isBranchAdmin, currentUser?.branchId, editForm.role, editForm.branchId]);
+
+    const editDepartments = useMemo(() => {
+        const scoped = getDepartmentsForBranch(departments, editTargetBranchId);
+        if (
+            editingEmployee?.department?.id &&
+            editingEmployee.department.id === editForm.departmentId &&
+            !scoped.some((d) => d.id === editingEmployee.department.id)
+        ) {
+            return [editingEmployee.department, ...scoped];
+        }
+        return scoped;
+    }, [departments, editTargetBranchId, editingEmployee, editForm.departmentId]);
 
     const fetchCurrentUser = useCallback(async () => {
         try {
@@ -263,11 +314,29 @@ export default function EmployeesPage() {
         }
 
         if (name === "role" && value === "OrgAdmin") {
-            setFormData((prev) => ({
-                ...prev,
-                role: "OrgAdmin",
-                branchId: "",
-            }));
+            setFormData((prev) => {
+                const nextDepts = getDepartmentsForBranch(departments, "");
+                const keepDept = nextDepts.some((d) => d.id === prev.departmentId);
+                return {
+                    ...prev,
+                    role: "OrgAdmin",
+                    branchId: "",
+                    departmentId: keepDept ? prev.departmentId : "",
+                };
+            });
+            return;
+        }
+
+        if (name === "branchId") {
+            setFormData((prev) => {
+                const nextDepts = getDepartmentsForBranch(departments, value);
+                const keepDept = nextDepts.some((d) => d.id === prev.departmentId);
+                return {
+                    ...prev,
+                    branchId: value,
+                    departmentId: keepDept ? prev.departmentId : "",
+                };
+            });
             return;
         }
 
@@ -285,7 +354,9 @@ export default function EmployeesPage() {
         const roleToSend: UserRole = isOrgAdmin ? formData.role : "User";
         const branchIdToSend = isBranchAdmin
             ? currentUser?.branchId || undefined
-            : formData.branchId || selectedBranchId || undefined;
+            : roleToSend === "OrgAdmin"
+                ? undefined
+                : formData.branchId || selectedBranchId || undefined;
 
         if (roleToSend === "BranchAdmin" && !branchIdToSend) {
             toast.error("Please select a branch for a Branch Admin.");
@@ -361,11 +432,29 @@ export default function EmployeesPage() {
         }
 
         if (name === "role" && value === "OrgAdmin") {
-            setEditForm((prev) => ({
-                ...prev,
-                role: "OrgAdmin",
-                branchId: "",
-            }));
+            setEditForm((prev) => {
+                const nextDepts = getDepartmentsForBranch(departments, "");
+                const keepDept = nextDepts.some((d) => d.id === prev.departmentId);
+                return {
+                    ...prev,
+                    role: "OrgAdmin",
+                    branchId: "",
+                    departmentId: keepDept ? prev.departmentId : "",
+                };
+            });
+            return;
+        }
+
+        if (name === "branchId") {
+            setEditForm((prev) => {
+                const nextDepts = getDepartmentsForBranch(departments, value);
+                const keepDept = nextDepts.some((d) => d.id === prev.departmentId);
+                return {
+                    ...prev,
+                    branchId: value,
+                    departmentId: keepDept ? prev.departmentId : "",
+                };
+            });
             return;
         }
 
@@ -378,7 +467,9 @@ export default function EmployeesPage() {
 
         const branchIdToSend = isBranchAdmin
             ? undefined
-            : editForm.branchId || null;
+            : editForm.role === "OrgAdmin"
+                ? null
+                : editForm.branchId || null;
 
         if (isOrgAdmin && editForm.role === "BranchAdmin" && !branchIdToSend) {
             toast.error("Please select a branch for a Branch Admin.");
@@ -516,11 +607,15 @@ export default function EmployeesPage() {
                     onClick={() => {
                         setViewingEmployee(null);
                         setEditingEmployee(null);
+                        const initialBranchId = isBranchAdmin
+                            ? currentUser?.branchId ?? ""
+                            : selectedBranchId;
+                        const initialDepts = getDepartmentsForBranch(departments, initialBranchId);
                         setFormData({
                             ...EMPTY_CREATE_FORM,
-                            branchId: isBranchAdmin
-                                ? currentUser?.branchId ?? ""
-                                : selectedBranchId,
+                            branchId: initialBranchId,
+                            departmentId:
+                                initialDepts.length === 1 ? initialDepts[0].id : "",
                         });
                         setShowCreateModal(true);
                     }}
@@ -672,9 +767,10 @@ export default function EmployeesPage() {
                                     <option value="" disabled>
                                         Select department
                                     </option>
-                                    {departments.map((dept) => (
+                                    {createDepartments.map((dept) => (
                                         <option key={dept.id} value={dept.id}>
                                             {dept.name}
+                                            {!getDepartmentBranchId(dept) ? " (Org-wide)" : ""}
                                         </option>
                                     ))}
                                 </select>
@@ -1134,9 +1230,10 @@ export default function EmployeesPage() {
                                     onChange={handleEditChange}
                                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                                 >
-                                    {departments.map((dept) => (
+                                    {editDepartments.map((dept) => (
                                         <option key={dept.id} value={dept.id}>
                                             {dept.name}
+                                            {!getDepartmentBranchId(dept) ? " (Org-wide)" : ""}
                                         </option>
                                     ))}
                                 </select>
