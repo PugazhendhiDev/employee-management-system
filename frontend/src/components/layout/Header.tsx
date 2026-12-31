@@ -1,19 +1,74 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import type { Role } from "../../types/auth";
+
 interface HeaderProps {
-  title: string;
+  title?: string;
   userName: string;
+  role?: Role;
+  organizationName?: string | null;
+  branchName?: string | null;
   onLogout: () => void;
 }
 
-function Header ({
+const ROLE_LABELS: Record<Role, string> = {
+  PlatformAdmin: "Platform Admin",
+  OrgAdmin: "Org Admin",
+  BranchAdmin: "Branch Admin",
+  User: "Employee",
+};
+
+function Header({
   title = "Employee Management System",
   userName,
+  role,
+  organizationName,
+  branchName,
   onLogout,
 }: HeaderProps) {
-  return (
-    <header className="w-full h-20 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
-      <h1 className="text-lg font-semibold text-slate-800">{title}</h1>
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-      <div className="flex items-center gap-5">
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const displayName = userName.trim() || "Account";
+  const initial = displayName.charAt(0).toUpperCase();
+  const roleLabel = role ? ROLE_LABELS[role] ?? role : null;
+  const scopeLabel = [organizationName, branchName].filter(Boolean).join(" · ");
+
+  return (
+    <header className="w-full h-20 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-slate-800 truncate">{title}</h1>
+        {(roleLabel || scopeLabel) && (
+          <p className="text-xs text-slate-500 truncate">
+            {roleLabel}
+            {roleLabel && scopeLabel ? " · " : ""}
+            {scopeLabel}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-4 shrink-0">
         <button
           type="button"
           aria-label="Notifications"
@@ -34,37 +89,64 @@ function Header ({
           </svg>
         </button>
 
-        <div className="relative group">
-          <div className="flex items-center gap-2.5 py-1.5 px-2.5 rounded-lg hover:bg-slate-100 transition cursor-pointer">
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex items-center gap-2.5 py-1.5 px-2.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+          >
             <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-sm font-semibold">
-              {userName.charAt(0).toUpperCase()}
+              {initial}
             </div>
-            <span className="text-sm font-medium text-slate-700">
-              {userName}
+            <span className="text-sm font-medium text-slate-700 max-w-40 truncate">
+              {displayName}
             </span>
-          </div>
+          </button>
 
-          <div className="absolute right-0 top-full pt-1 w-44 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50">
-            <div className="bg-white border border-slate-200 rounded-xl shadow-lg py-1.5">
-              <a
-                href="/profile"
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50"
+            >
+              {(roleLabel || scopeLabel) && (
+                <div className="px-4 py-2 border-b border-slate-100">
+                  {roleLabel && (
+                    <p className="text-xs font-semibold text-slate-800">{roleLabel}</p>
+                  )}
+                  {scopeLabel && (
+                    <p className="text-xs text-slate-500 truncate">{scopeLabel}</p>
+                  )}
+                </div>
+              )}
+
+              <Link
+                to="/profile"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
                 className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-100 transition"
               >
                 <span>My Profile</span>
-              </a>
+              </Link>
+
               <button
                 type="button"
-                onClick={onLogout}
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onLogout();
+                }}
                 className="w-full text-left flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
               >
                 Logout
               </button>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </header>
   );
-};
+}
 
 export default Header;

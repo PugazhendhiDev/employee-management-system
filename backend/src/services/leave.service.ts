@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.ts';
 import { AppError } from '../utils/AppError.ts';
 import { LeaveStatus } from '../generated/prisma/client.ts';
+import type { TenantScope } from './attendance.service.ts';
 
 interface ApplyLeaveInput {
   type: string;
@@ -9,9 +10,15 @@ interface ApplyLeaveInput {
   reason: string;
 }
 
-export async function getAllLeaves(status?: LeaveStatus) {
+export async function getAllLeaves(scope: TenantScope, status?: LeaveStatus) {
   return prisma.leave.findMany({
-    where: status ? { status } : undefined,
+    where: {
+      ...(status ? { status } : {}),
+      employee: {
+        organizationId: scope.organizationId,
+        ...(scope.branchId ? { branchId: scope.branchId } : {}),
+      },
+    },
     orderBy: { createdAt: 'desc' },
     include: {
       employee: {
@@ -21,6 +28,8 @@ export async function getAllLeaves(status?: LeaveStatus) {
           lastName: true,
           email: true,
           designation: true,
+          branchId: true,
+          organizationId: true,
           department: { select: { id: true, name: true } },
         },
       },
@@ -38,7 +47,10 @@ export async function getLeavesByUserId(userId: string) {
   }
 
   return prisma.leave.findMany({
-    where: { employeeId: employee.id },
+    where: {
+      employeeId: employee.id,
+      employee: { organizationId: employee.organizationId },
+    },
     orderBy: { createdAt: 'desc' },
   });
 }
@@ -56,10 +68,14 @@ export async function applyLeave(userId: string, data: ApplyLeaveInput) {
     throw new AppError('Inactive employees cannot apply for leave.', 403);
   }
 
+  if (!employee.organizationId) {
+    throw new AppError('Organization scope is missing on employee profile.', 403);
+  }
+
   const start = new Date(data.startDate);
   const end = new Date(data.endDate);
 
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
     throw new AppError('Invalid start date or end date.', 400);
   }
 
@@ -78,8 +94,20 @@ export async function applyLeave(userId: string, data: ApplyLeaveInput) {
   });
 }
 
-export async function updateLeaveStatus(id: string, status: LeaveStatus) {
-  const leave = await prisma.leave.findUnique({ where: { id } });
+export async function updateLeaveStatus(
+  scope: TenantScope,
+  id: string,
+  status: LeaveStatus
+) {
+  const leave = await prisma.leave.findFirst({
+    where: {
+      id,
+      employee: {
+        organizationId: scope.organizationId,
+        ...(scope.branchId ? { branchId: scope.branchId } : {}),
+      },
+    },
+  });
 
   if (!leave) {
     throw new AppError('Leave request not found.', 404);
@@ -90,7 +118,7 @@ export async function updateLeaveStatus(id: string, status: LeaveStatus) {
   }
 
   return prisma.leave.update({
-    where: { id },
+    where: { id: leave.id },
     data: { status },
     include: {
       employee: {
@@ -99,6 +127,8 @@ export async function updateLeaveStatus(id: string, status: LeaveStatus) {
           firstName: true,
           lastName: true,
           email: true,
+          branchId: true,
+          organizationId: true,
         },
       },
     },
@@ -114,9 +144,15 @@ export async function cancelLeave(id: string, userId: string) {
     throw new AppError('Employee profile not found.', 404);
   }
 
-  const leave = await prisma.leave.findUnique({ where: { id } });
+  const leave = await prisma.leave.findFirst({
+    where: {
+      id,
+      employeeId: employee.id,
+      employee: { organizationId: employee.organizationId },
+    },
+  });
 
-  if (!leave || leave.employeeId !== employee.id) {
+  if (!leave) {
     throw new AppError('Leave request not found.', 404);
   }
 
@@ -125,6 +161,6 @@ export async function cancelLeave(id: string, userId: string) {
   }
 
   return prisma.leave.delete({
-    where: { id },
+    where: { id: leave.id },
   });
 }

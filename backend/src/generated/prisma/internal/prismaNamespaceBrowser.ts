@@ -51,6 +51,8 @@ export const AnyNull = runtime.AnyNull
 
 
 export const ModelName = {
+  Organization: 'Organization',
+  Branch: 'Branch',
   User: 'User',
   Department: 'Department',
   Shift: 'Shift',
@@ -75,6 +77,32 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
 
 
+export const OrganizationScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  slug: 'slug',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OrganizationScalarFieldEnum = (typeof OrganizationScalarFieldEnum)[keyof typeof OrganizationScalarFieldEnum]
+
+
+export const BranchScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  city: 'city',
+  timezone: 'timezone',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BranchScalarFieldEnum = (typeof BranchScalarFieldEnum)[keyof typeof BranchScalarFieldEnum]
+
+
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -82,6 +110,8 @@ export const UserScalarFieldEnum = {
   passwordHash: 'passwordHash',
   role: 'role',
   isActive: 'isActive',
+  organizationId: 'organizationId',
+  branchId: 'branchId',
   displayTimezoneMode: 'displayTimezoneMode',
   displayTimezone: 'displayTimezone',
   lastLogin: 'lastLogin',
@@ -95,6 +125,8 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 
 export const DepartmentScalarFieldEnum = {
   id: 'id',
+  organizationId: 'organizationId',
+  branchId: 'branchId',
   name: 'name',
   description: 'description',
   createdAt: 'createdAt',
@@ -106,6 +138,7 @@ export type DepartmentScalarFieldEnum = (typeof DepartmentScalarFieldEnum)[keyof
 
 export const ShiftScalarFieldEnum = {
   id: 'id',
+  organizationId: 'organizationId',
   name: 'name',
   timeZone: 'timeZone',
   startMinutes: 'startMinutes',
@@ -121,6 +154,8 @@ export type ShiftScalarFieldEnum = (typeof ShiftScalarFieldEnum)[keyof typeof Sh
 
 export const EmployeeScalarFieldEnum = {
   id: 'id',
+  organizationId: 'organizationId',
+  branchId: 'branchId',
   firstName: 'firstName',
   lastName: 'lastName',
   email: 'email',

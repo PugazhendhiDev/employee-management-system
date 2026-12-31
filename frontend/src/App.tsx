@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import api from "./api/axios";
-import type { AuthUser } from "./types/auth";
+import type { AuthUser, Role } from "./types/auth";
 
 import SigninForm from "./auth/SigninForm.tsx";
 import MainLayout from "./components/layout/MainLayout.tsx";
@@ -13,10 +13,26 @@ import DepartmentsPage from "./pages/admin/DepartmentsPage.tsx";
 import AdminAttendancePage from "./pages/admin/AdminAttendancePage.tsx";
 import AdminLeavesPage from "./pages/admin/AdminLeavesPage.tsx";
 
+import OrgAdminDashboard from "./pages/org-admin/OrgAdminDashboard.tsx";
+import BranchesPage from "./pages/org-admin/BranchesPage.tsx";
+import PlatformDashboard from "./pages/platform/PlatformDashboard.tsx";
+
 import UserDashboard from "./pages/user/UserDashboard.tsx";
 import MyAttendancePage from "./pages/user/MyAttendancePage.tsx";
 import MyLeavesPage from "./pages/user/MyLeavesPage.tsx";
 import ProfilePage from "./pages/shared/ProfilePage.tsx";
+
+const ADMIN_ROLES: readonly Role[] = ["OrgAdmin", "BranchAdmin"];
+
+function isAdminRole(role?: Role): boolean {
+  return role !== undefined && ADMIN_ROLES.includes(role);
+}
+
+function getDefaultRoute(role?: Role): string {
+  if (role === "PlatformAdmin") return "/organizations";
+  if (role === "OrgAdmin") return "/dashboard";
+  return "/dashboard";
+}
 
 const App = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -27,7 +43,7 @@ const App = () => {
     const verifyUser = async () => {
       try {
         const res = await api.get("/auth/verify");
-        setUser(res.data.user);
+        setUser(res.data.user ?? null);
       } catch {
         setUser(null);
       } finally {
@@ -35,7 +51,7 @@ const App = () => {
       }
     };
 
-    verifyUser();
+    void verifyUser();
   }, []);
 
   const handleLogout = async () => {
@@ -58,7 +74,11 @@ const App = () => {
     );
   }
 
-  const isAdmin = user?.role === "Admin";
+  const role = user?.role;
+  const isPlatformAdmin = role === "PlatformAdmin";
+  const isTenantAdmin = isAdminRole(role);
+  const isOrgAdmin = role === "OrgAdmin";
+  const homeRoute = getDefaultRoute(role);
 
   return (
     <>
@@ -68,7 +88,7 @@ const App = () => {
           path="/signin"
           element={
             user ? (
-              <Navigate to="/dashboard" replace />
+              <Navigate to={homeRoute} replace />
             ) : (
               <SigninForm onAuthSuccess={setUser} />
             )
@@ -82,6 +102,8 @@ const App = () => {
               <MainLayout
                 role={user.role}
                 userName={user.name}
+                organizationId={user.organizationId}
+                branchId={user.branchId}
                 onLogout={handleLogout}
               />
             ) : (
@@ -89,19 +111,49 @@ const App = () => {
             )
           }
         >
-          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route index element={<Navigate to={homeRoute} replace />} />
+
           <Route
             path="dashboard"
-            element={isAdmin ? <AdminDashboard /> : <UserDashboard />}
+            element={
+              isPlatformAdmin ? (
+                <Navigate to="/organizations" replace />
+              ) : isOrgAdmin ? (
+                <OrgAdminDashboard />
+              ) : isTenantAdmin ? (
+                <AdminDashboard />
+              ) : (
+                <UserDashboard />
+              )
+            }
           />
+
           <Route
             path="attendance"
-            element={isAdmin ? <AdminAttendancePage /> : <MyAttendancePage />}
+            element={
+              isPlatformAdmin ? (
+                <Navigate to="/organizations" replace />
+              ) : isTenantAdmin ? (
+                <AdminAttendancePage />
+              ) : (
+                <MyAttendancePage />
+              )
+            }
           />
+
           <Route
             path="leaves"
-            element={isAdmin ? <AdminLeavesPage /> : <MyLeavesPage />}
+            element={
+              isPlatformAdmin ? (
+                <Navigate to="/organizations" replace />
+              ) : isTenantAdmin ? (
+                <AdminLeavesPage />
+              ) : (
+                <MyLeavesPage />
+              )
+            }
           />
+
           <Route
             path="profile"
             element={
@@ -112,17 +164,24 @@ const App = () => {
               />
             }
           />
-          {isAdmin && (
+
+          {isTenantAdmin && (
             <>
               <Route path="employees" element={<EmployeesPage />} />
               <Route path="departments" element={<DepartmentsPage />} />
             </>
           )}
+
+          {isOrgAdmin && <Route path="branches" element={<BranchesPage />} />}
+
+          {isPlatformAdmin && (
+            <Route path="organizations" element={<PlatformDashboard />} />
+          )}
         </Route>
 
         <Route
           path="*"
-          element={<Navigate to={user ? "/dashboard" : "/signin"} replace />}
+          element={<Navigate to={user ? homeRoute : "/signin"} replace />}
         />
       </Routes>
     </>

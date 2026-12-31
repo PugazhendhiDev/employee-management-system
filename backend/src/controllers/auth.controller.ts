@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { signinUser, logoutUser } from '../services/auth.service.ts';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -15,7 +15,18 @@ export async function signin(req: Request, res: Response): Promise<void> {
   const { user, token } = await signinUser(req.body);
 
   res.cookie('token', token, cookieOptions);
-  res.status(200).json({ user, token });
+  res.status(200).json({
+    user: {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      organizationId: user.organizationId ?? null,
+      branchId: user.branchId ?? null,
+      isActive: user.isActive,
+    },
+    token,
+  });
 }
 
 export async function logout(req: Request, res: Response): Promise<void> {
@@ -31,8 +42,19 @@ export async function logout(req: Request, res: Response): Promise<void> {
 }
 
 export async function verify(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+
   res.status(200).json({
     authenticated: true,
-    user: req.user,
+    user: user
+      ? {
+          userId: user.userId,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          organizationId: user.organizationId ?? null,
+          branchId: user.branchId ?? null,
+        }
+      : null,
   });
 }

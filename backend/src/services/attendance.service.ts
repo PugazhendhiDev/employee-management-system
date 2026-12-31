@@ -11,6 +11,11 @@ import {
   toUtcDateOnly,
 } from '../utils/shift-policy.ts';
 
+export interface TenantScope {
+  organizationId: string;
+  branchId?: string;
+}
+
 export interface ManualAttendanceInput {
   employeeId: string;
   date: string;
@@ -56,12 +61,18 @@ function toDateOrUndefined(value?: Date | string): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
-export async function getAllAttendance(date?: string) {
+export async function getAllAttendance(scope: TenantScope, date?: string) {
   if (date) assertValidDateKey(date);
   const normalizedDate = date ? toUtcDateOnly(date) : undefined;
 
   return prisma.attendance.findMany({
-    where: normalizedDate ? { date: normalizedDate } : undefined,
+    where: {
+      ...(normalizedDate ? { date: normalizedDate } : {}),
+      employee: {
+        organizationId: scope.organizationId,
+        ...(scope.branchId ? { branchId: scope.branchId } : {}),
+      },
+    },
     orderBy: [{ date: 'desc' }, { checkIn: 'desc' }],
     include: {
       employee: {
@@ -72,6 +83,8 @@ export async function getAllAttendance(date?: string) {
           email: true,
           designation: true,
           timezone: true,
+          branchId: true,
+          organizationId: true,
           shift: {
             select: {
               id: true,
@@ -98,7 +111,10 @@ export async function getAttendanceByUserId(userId: string) {
   if (!employee) throw new AppError('Employee profile not found.', 404);
 
   return prisma.attendance.findMany({
-    where: { employeeId: employee.id },
+    where: {
+      employeeId: employee.id,
+      employee: { organizationId: employee.organizationId },
+    },
     orderBy: { date: 'desc' },
   });
 }
@@ -191,13 +207,18 @@ export async function checkOutEmployee(userId: string, now: Date = new Date()) {
 }
 
 export async function upsertManualAttendance(
+  scope: TenantScope,
   input: ManualAttendanceInput,
   now: Date = new Date()
 ) {
   assertValidDateKey(input.date);
 
-  const employee = await prisma.employee.findUnique({
-    where: { id: input.employeeId },
+  const employee = await prisma.employee.findFirst({
+    where: {
+      id: input.employeeId,
+      organizationId: scope.organizationId,
+      ...(scope.branchId ? { branchId: scope.branchId } : {}),
+    },
     include: { shift: true },
   });
   if (!employee) throw new AppError('Employee not found.', 404);

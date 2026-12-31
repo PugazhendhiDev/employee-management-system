@@ -10,6 +10,14 @@ interface SidebarProps {
   role: string;
 }
 
+export const platformMenuItems: MenuItem[] = [
+  {
+    key: "/platform/organizations",
+    icon: "",
+    label: "Organizations",
+  },
+];
+
 export const adminMenuItems: MenuItem[] = [
   {
     key: "/dashboard",
@@ -38,6 +46,10 @@ export const adminMenuItems: MenuItem[] = [
   },
 ];
 
+export const branchAdminMenuItems: MenuItem[] = adminMenuItems.filter(
+  (item) => item.key !== "/departments"
+);
+
 export const userMenuItems: MenuItem[] = [
   {
     key: "/dashboard",
@@ -57,7 +69,14 @@ export const userMenuItems: MenuItem[] = [
 ];
 
 function Sidebar({ role }: SidebarProps) {
-  const menuItems = role === "Admin" ? adminMenuItems : userMenuItems;
+  const menuItems =
+    role === "PlatformAdmin"
+      ? platformMenuItems
+      : role === "OrgAdmin"
+        ? adminMenuItems
+        : role === "BranchAdmin"
+          ? branchAdminMenuItems
+          : userMenuItems;
 
   return (
     <aside className="w-1/5 min-w-60 h-screen flex flex-col bg-slate-900 text-slate-200 border-r border-slate-800">

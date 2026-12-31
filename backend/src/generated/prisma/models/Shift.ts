@@ -42,6 +42,7 @@ export type ShiftSumAggregateOutputType = {
 
 export type ShiftMinAggregateOutputType = {
   id: string | null
+  organizationId: string | null
   name: string | null
   timeZone: string | null
   startMinutes: number | null
@@ -54,6 +55,7 @@ export type ShiftMinAggregateOutputType = {
 
 export type ShiftMaxAggregateOutputType = {
   id: string | null
+  organizationId: string | null
   name: string | null
   timeZone: string | null
   startMinutes: number | null
@@ -66,6 +68,7 @@ export type ShiftMaxAggregateOutputType = {
 
 export type ShiftCountAggregateOutputType = {
   id: number
+  organizationId: number
   name: number
   timeZone: number
   startMinutes: number
@@ -94,6 +97,7 @@ export type ShiftSumAggregateInputType = {
 
 export type ShiftMinAggregateInputType = {
   id?: true
+  organizationId?: true
   name?: true
   timeZone?: true
   startMinutes?: true
@@ -106,6 +110,7 @@ export type ShiftMinAggregateInputType = {
 
 export type ShiftMaxAggregateInputType = {
   id?: true
+  organizationId?: true
   name?: true
   timeZone?: true
   startMinutes?: true
@@ -118,6 +123,7 @@ export type ShiftMaxAggregateInputType = {
 
 export type ShiftCountAggregateInputType = {
   id?: true
+  organizationId?: true
   name?: true
   timeZone?: true
   startMinutes?: true
@@ -217,6 +223,7 @@ export type ShiftGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
 
 export type ShiftGroupByOutputType = {
   id: string
+  organizationId: string
   name: string
   timeZone: string
   startMinutes: number
@@ -252,6 +259,7 @@ export type ShiftWhereInput = {
   OR?: Prisma.ShiftWhereInput[]
   NOT?: Prisma.ShiftWhereInput | Prisma.ShiftWhereInput[]
   id?: Prisma.UuidFilter<"Shift"> | string
+  organizationId?: Prisma.UuidFilter<"Shift"> | string
   name?: Prisma.StringFilter<"Shift"> | string
   timeZone?: Prisma.StringFilter<"Shift"> | string
   startMinutes?: Prisma.IntFilter<"Shift"> | number
@@ -260,11 +268,13 @@ export type ShiftWhereInput = {
   halfDayHours?: Prisma.DecimalFilter<"Shift"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
+  organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
   employees?: Prisma.EmployeeListRelationFilter
 }
 
 export type ShiftOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   timeZone?: Prisma.SortOrder
   startMinutes?: Prisma.SortOrder
@@ -273,15 +283,18 @@ export type ShiftOrderByWithRelationInput = {
   halfDayHours?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  organization?: Prisma.OrganizationOrderByWithRelationInput
   employees?: Prisma.EmployeeOrderByRelationAggregateInput
 }
 
 export type ShiftWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  name?: string
+  organizationId_name?: Prisma.ShiftOrganizationIdNameCompoundUniqueInput
   AND?: Prisma.ShiftWhereInput | Prisma.ShiftWhereInput[]
   OR?: Prisma.ShiftWhereInput[]
   NOT?: Prisma.ShiftWhereInput | Prisma.ShiftWhereInput[]
+  organizationId?: Prisma.UuidFilter<"Shift"> | string
+  name?: Prisma.StringFilter<"Shift"> | string
   timeZone?: Prisma.StringFilter<"Shift"> | string
   startMinutes?: Prisma.IntFilter<"Shift"> | number
   graceMinutes?: Prisma.IntFilter<"Shift"> | number
@@ -289,11 +302,13 @@ export type ShiftWhereUniqueInput = Prisma.AtLeast<{
   halfDayHours?: Prisma.DecimalFilter<"Shift"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
+  organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
   employees?: Prisma.EmployeeListRelationFilter
-}, "id" | "name">
+}, "id" | "organizationId_name">
 
 export type ShiftOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   timeZone?: Prisma.SortOrder
   startMinutes?: Prisma.SortOrder
@@ -314,6 +329,7 @@ export type ShiftScalarWhereWithAggregatesInput = {
   OR?: Prisma.ShiftScalarWhereWithAggregatesInput[]
   NOT?: Prisma.ShiftScalarWhereWithAggregatesInput | Prisma.ShiftScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Shift"> | string
+  organizationId?: Prisma.UuidWithAggregatesFilter<"Shift"> | string
   name?: Prisma.StringWithAggregatesFilter<"Shift"> | string
   timeZone?: Prisma.StringWithAggregatesFilter<"Shift"> | string
   startMinutes?: Prisma.IntWithAggregatesFilter<"Shift"> | number
@@ -334,11 +350,13 @@ export type ShiftCreateInput = {
   halfDayHours?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
   updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutShiftsInput
   employees?: Prisma.EmployeeCreateNestedManyWithoutShiftInput
 }
 
 export type ShiftUncheckedCreateInput = {
   id?: string
+  organizationId: string
   name: string
   timeZone?: string
   startMinutes?: number
@@ -360,11 +378,13 @@ export type ShiftUpdateInput = {
   halfDayHours?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutShiftsNestedInput
   employees?: Prisma.EmployeeUpdateManyWithoutShiftNestedInput
 }
 
 export type ShiftUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   timeZone?: Prisma.StringFieldUpdateOperationsInput | string
   startMinutes?: Prisma.IntFieldUpdateOperationsInput | number
@@ -378,6 +398,7 @@ export type ShiftUncheckedUpdateInput = {
 
 export type ShiftCreateManyInput = {
   id?: string
+  organizationId: string
   name: string
   timeZone?: string
   startMinutes?: number
@@ -402,6 +423,7 @@ export type ShiftUpdateManyMutationInput = {
 
 export type ShiftUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   timeZone?: Prisma.StringFieldUpdateOperationsInput | string
   startMinutes?: Prisma.IntFieldUpdateOperationsInput | number
@@ -412,8 +434,24 @@ export type ShiftUncheckedUpdateManyInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+export type ShiftListRelationFilter = {
+  every?: Prisma.ShiftWhereInput
+  some?: Prisma.ShiftWhereInput
+  none?: Prisma.ShiftWhereInput
+}
+
+export type ShiftOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
+}
+
+export type ShiftOrganizationIdNameCompoundUniqueInput = {
+  organizationId: string
+  name: string
+}
+
 export type ShiftCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   timeZone?: Prisma.SortOrder
   startMinutes?: Prisma.SortOrder
@@ -433,6 +471,7 @@ export type ShiftAvgOrderByAggregateInput = {
 
 export type ShiftMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   timeZone?: Prisma.SortOrder
   startMinutes?: Prisma.SortOrder
@@ -445,6 +484,7 @@ export type ShiftMaxOrderByAggregateInput = {
 
 export type ShiftMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  organizationId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   timeZone?: Prisma.SortOrder
   startMinutes?: Prisma.SortOrder
@@ -465,6 +505,48 @@ export type ShiftSumOrderByAggregateInput = {
 export type ShiftNullableScalarRelationFilter = {
   is?: Prisma.ShiftWhereInput | null
   isNot?: Prisma.ShiftWhereInput | null
+}
+
+export type ShiftCreateNestedManyWithoutOrganizationInput = {
+  create?: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput> | Prisma.ShiftCreateWithoutOrganizationInput[] | Prisma.ShiftUncheckedCreateWithoutOrganizationInput[]
+  connectOrCreate?: Prisma.ShiftCreateOrConnectWithoutOrganizationInput | Prisma.ShiftCreateOrConnectWithoutOrganizationInput[]
+  createMany?: Prisma.ShiftCreateManyOrganizationInputEnvelope
+  connect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+}
+
+export type ShiftUncheckedCreateNestedManyWithoutOrganizationInput = {
+  create?: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput> | Prisma.ShiftCreateWithoutOrganizationInput[] | Prisma.ShiftUncheckedCreateWithoutOrganizationInput[]
+  connectOrCreate?: Prisma.ShiftCreateOrConnectWithoutOrganizationInput | Prisma.ShiftCreateOrConnectWithoutOrganizationInput[]
+  createMany?: Prisma.ShiftCreateManyOrganizationInputEnvelope
+  connect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+}
+
+export type ShiftUpdateManyWithoutOrganizationNestedInput = {
+  create?: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput> | Prisma.ShiftCreateWithoutOrganizationInput[] | Prisma.ShiftUncheckedCreateWithoutOrganizationInput[]
+  connectOrCreate?: Prisma.ShiftCreateOrConnectWithoutOrganizationInput | Prisma.ShiftCreateOrConnectWithoutOrganizationInput[]
+  upsert?: Prisma.ShiftUpsertWithWhereUniqueWithoutOrganizationInput | Prisma.ShiftUpsertWithWhereUniqueWithoutOrganizationInput[]
+  createMany?: Prisma.ShiftCreateManyOrganizationInputEnvelope
+  set?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  disconnect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  delete?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  connect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  update?: Prisma.ShiftUpdateWithWhereUniqueWithoutOrganizationInput | Prisma.ShiftUpdateWithWhereUniqueWithoutOrganizationInput[]
+  updateMany?: Prisma.ShiftUpdateManyWithWhereWithoutOrganizationInput | Prisma.ShiftUpdateManyWithWhereWithoutOrganizationInput[]
+  deleteMany?: Prisma.ShiftScalarWhereInput | Prisma.ShiftScalarWhereInput[]
+}
+
+export type ShiftUncheckedUpdateManyWithoutOrganizationNestedInput = {
+  create?: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput> | Prisma.ShiftCreateWithoutOrganizationInput[] | Prisma.ShiftUncheckedCreateWithoutOrganizationInput[]
+  connectOrCreate?: Prisma.ShiftCreateOrConnectWithoutOrganizationInput | Prisma.ShiftCreateOrConnectWithoutOrganizationInput[]
+  upsert?: Prisma.ShiftUpsertWithWhereUniqueWithoutOrganizationInput | Prisma.ShiftUpsertWithWhereUniqueWithoutOrganizationInput[]
+  createMany?: Prisma.ShiftCreateManyOrganizationInputEnvelope
+  set?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  disconnect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  delete?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  connect?: Prisma.ShiftWhereUniqueInput | Prisma.ShiftWhereUniqueInput[]
+  update?: Prisma.ShiftUpdateWithWhereUniqueWithoutOrganizationInput | Prisma.ShiftUpdateWithWhereUniqueWithoutOrganizationInput[]
+  updateMany?: Prisma.ShiftUpdateManyWithWhereWithoutOrganizationInput | Prisma.ShiftUpdateManyWithWhereWithoutOrganizationInput[]
+  deleteMany?: Prisma.ShiftScalarWhereInput | Prisma.ShiftScalarWhereInput[]
 }
 
 export type IntFieldUpdateOperationsInput = {
@@ -499,6 +581,74 @@ export type ShiftUpdateOneWithoutEmployeesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ShiftUpdateToOneWithWhereWithoutEmployeesInput, Prisma.ShiftUpdateWithoutEmployeesInput>, Prisma.ShiftUncheckedUpdateWithoutEmployeesInput>
 }
 
+export type ShiftCreateWithoutOrganizationInput = {
+  id?: string
+  name: string
+  timeZone?: string
+  startMinutes?: number
+  graceMinutes?: number
+  endMinutes?: number
+  halfDayHours?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  employees?: Prisma.EmployeeCreateNestedManyWithoutShiftInput
+}
+
+export type ShiftUncheckedCreateWithoutOrganizationInput = {
+  id?: string
+  name: string
+  timeZone?: string
+  startMinutes?: number
+  graceMinutes?: number
+  endMinutes?: number
+  halfDayHours?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  employees?: Prisma.EmployeeUncheckedCreateNestedManyWithoutShiftInput
+}
+
+export type ShiftCreateOrConnectWithoutOrganizationInput = {
+  where: Prisma.ShiftWhereUniqueInput
+  create: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput>
+}
+
+export type ShiftCreateManyOrganizationInputEnvelope = {
+  data: Prisma.ShiftCreateManyOrganizationInput | Prisma.ShiftCreateManyOrganizationInput[]
+  skipDuplicates?: boolean
+}
+
+export type ShiftUpsertWithWhereUniqueWithoutOrganizationInput = {
+  where: Prisma.ShiftWhereUniqueInput
+  update: Prisma.XOR<Prisma.ShiftUpdateWithoutOrganizationInput, Prisma.ShiftUncheckedUpdateWithoutOrganizationInput>
+  create: Prisma.XOR<Prisma.ShiftCreateWithoutOrganizationInput, Prisma.ShiftUncheckedCreateWithoutOrganizationInput>
+}
+
+export type ShiftUpdateWithWhereUniqueWithoutOrganizationInput = {
+  where: Prisma.ShiftWhereUniqueInput
+  data: Prisma.XOR<Prisma.ShiftUpdateWithoutOrganizationInput, Prisma.ShiftUncheckedUpdateWithoutOrganizationInput>
+}
+
+export type ShiftUpdateManyWithWhereWithoutOrganizationInput = {
+  where: Prisma.ShiftScalarWhereInput
+  data: Prisma.XOR<Prisma.ShiftUpdateManyMutationInput, Prisma.ShiftUncheckedUpdateManyWithoutOrganizationInput>
+}
+
+export type ShiftScalarWhereInput = {
+  AND?: Prisma.ShiftScalarWhereInput | Prisma.ShiftScalarWhereInput[]
+  OR?: Prisma.ShiftScalarWhereInput[]
+  NOT?: Prisma.ShiftScalarWhereInput | Prisma.ShiftScalarWhereInput[]
+  id?: Prisma.UuidFilter<"Shift"> | string
+  organizationId?: Prisma.UuidFilter<"Shift"> | string
+  name?: Prisma.StringFilter<"Shift"> | string
+  timeZone?: Prisma.StringFilter<"Shift"> | string
+  startMinutes?: Prisma.IntFilter<"Shift"> | number
+  graceMinutes?: Prisma.IntFilter<"Shift"> | number
+  endMinutes?: Prisma.IntFilter<"Shift"> | number
+  halfDayHours?: Prisma.DecimalFilter<"Shift"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Shift"> | Date | string
+}
+
 export type ShiftCreateWithoutEmployeesInput = {
   id?: string
   name: string
@@ -509,10 +659,12 @@ export type ShiftCreateWithoutEmployeesInput = {
   halfDayHours?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
   updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutShiftsInput
 }
 
 export type ShiftUncheckedCreateWithoutEmployeesInput = {
   id?: string
+  organizationId: string
   name: string
   timeZone?: string
   startMinutes?: number
@@ -549,9 +701,61 @@ export type ShiftUpdateWithoutEmployeesInput = {
   halfDayHours?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutShiftsNestedInput
 }
 
 export type ShiftUncheckedUpdateWithoutEmployeesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  timeZone?: Prisma.StringFieldUpdateOperationsInput | string
+  startMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  graceMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  endMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  halfDayHours?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type ShiftCreateManyOrganizationInput = {
+  id?: string
+  name: string
+  timeZone?: string
+  startMinutes?: number
+  graceMinutes?: number
+  endMinutes?: number
+  halfDayHours?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type ShiftUpdateWithoutOrganizationInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  timeZone?: Prisma.StringFieldUpdateOperationsInput | string
+  startMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  graceMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  endMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  halfDayHours?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  employees?: Prisma.EmployeeUpdateManyWithoutShiftNestedInput
+}
+
+export type ShiftUncheckedUpdateWithoutOrganizationInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  timeZone?: Prisma.StringFieldUpdateOperationsInput | string
+  startMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  graceMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  endMinutes?: Prisma.IntFieldUpdateOperationsInput | number
+  halfDayHours?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  employees?: Prisma.EmployeeUncheckedUpdateManyWithoutShiftNestedInput
+}
+
+export type ShiftUncheckedUpdateManyWithoutOrganizationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   timeZone?: Prisma.StringFieldUpdateOperationsInput | string
@@ -596,6 +800,7 @@ export type ShiftCountOutputTypeCountEmployeesArgs<ExtArgs extends runtime.Types
 
 export type ShiftSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  organizationId?: boolean
   name?: boolean
   timeZone?: boolean
   startMinutes?: boolean
@@ -604,12 +809,14 @@ export type ShiftSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   halfDayHours?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   employees?: boolean | Prisma.Shift$employeesArgs<ExtArgs>
   _count?: boolean | Prisma.ShiftCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["shift"]>
 
 export type ShiftSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  organizationId?: boolean
   name?: boolean
   timeZone?: boolean
   startMinutes?: boolean
@@ -618,10 +825,12 @@ export type ShiftSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   halfDayHours?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["shift"]>
 
 export type ShiftSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  organizationId?: boolean
   name?: boolean
   timeZone?: boolean
   startMinutes?: boolean
@@ -630,10 +839,12 @@ export type ShiftSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   halfDayHours?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["shift"]>
 
 export type ShiftSelectScalar = {
   id?: boolean
+  organizationId?: boolean
   name?: boolean
   timeZone?: boolean
   startMinutes?: boolean
@@ -644,21 +855,28 @@ export type ShiftSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ShiftOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "timeZone" | "startMinutes" | "graceMinutes" | "endMinutes" | "halfDayHours" | "createdAt" | "updatedAt", ExtArgs["result"]["shift"]>
+export type ShiftOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "name" | "timeZone" | "startMinutes" | "graceMinutes" | "endMinutes" | "halfDayHours" | "createdAt" | "updatedAt", ExtArgs["result"]["shift"]>
 export type ShiftInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   employees?: boolean | Prisma.Shift$employeesArgs<ExtArgs>
   _count?: boolean | Prisma.ShiftCountOutputTypeDefaultArgs<ExtArgs>
 }
-export type ShiftIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
-export type ShiftIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type ShiftIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
+}
+export type ShiftIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
+}
 
 export type $ShiftPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Shift"
   objects: {
+    organization: Prisma.$OrganizationPayload<ExtArgs>
     employees: Prisma.$EmployeePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    organizationId: string
     name: string
     timeZone: string
     startMinutes: number
@@ -1061,6 +1279,7 @@ readonly fields: ShiftFieldRefs;
  */
 export interface Prisma__ShiftClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  organization<T extends Prisma.OrganizationDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.OrganizationDefaultArgs<ExtArgs>>): Prisma.Prisma__OrganizationClient<runtime.Types.Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   employees<T extends Prisma.Shift$employeesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Shift$employeesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1092,6 +1311,7 @@ export interface Prisma__ShiftClient<T, Null = never, ExtArgs extends runtime.Ty
  */
 export interface ShiftFieldRefs {
   readonly id: Prisma.FieldRef<"Shift", 'String'>
+  readonly organizationId: Prisma.FieldRef<"Shift", 'String'>
   readonly name: Prisma.FieldRef<"Shift", 'String'>
   readonly timeZone: Prisma.FieldRef<"Shift", 'String'>
   readonly startMinutes: Prisma.FieldRef<"Shift", 'Int'>
@@ -1354,6 +1574,10 @@ export type ShiftCreateManyAndReturnArgs<ExtArgs extends runtime.Types.Extension
    */
   data: Prisma.ShiftCreateManyInput | Prisma.ShiftCreateManyInput[]
   skipDuplicates?: boolean
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShiftIncludeCreateManyAndReturn<ExtArgs> | null
 }
 
 /**
@@ -1424,6 +1648,10 @@ export type ShiftUpdateManyAndReturnArgs<ExtArgs extends runtime.Types.Extension
    * Limit how many Shifts to update.
    */
   limit?: number
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShiftIncludeUpdateManyAndReturn<ExtArgs> | null
 }
 
 /**

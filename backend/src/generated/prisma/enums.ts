@@ -10,7 +10,9 @@
 */
 
 export const Role = {
-  Admin: 'Admin',
+  PlatformAdmin: 'PlatformAdmin',
+  OrgAdmin: 'OrgAdmin',
+  BranchAdmin: 'BranchAdmin',
   User: 'User'
 } as const
 
