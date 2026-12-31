@@ -1,7 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+
+interface BranchOption {
+  id: string;
+  name: string;
+  city?: string | null;
+}
+
+interface CurrentUser {
+  role?: string;
+  organizationId?: string | null;
+  branchId?: string | null;
+}
 
 interface LeaveRequest {
   id: string;
@@ -15,32 +27,77 @@ interface LeaveRequest {
     lastName: string;
     email: string;
     designation: string;
+    branch?: { id: string; name: string } | null;
     department: { name: string };
   };
 }
 
 export default function AdminLeavesPage() {
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchLeaves = async () => {
+  const isOrgAdmin = currentUser?.role === "OrgAdmin";
+  const isBranchAdmin = currentUser?.role === "BranchAdmin";
+
+  const effectiveBranchId = useMemo(() => {
+    if (isBranchAdmin) return currentUser?.branchId ?? undefined;
+    return selectedBranchId || undefined;
+  }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
+
+  const fetchCurrentUser = useCallback(async () => {
+    try {
+      const res = await api.get("/auth/verify");
+      setCurrentUser(res.data?.user ?? null);
+    } catch {
+      setCurrentUser(null);
+    }
+  }, []);
+
+  const fetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get("/branches");
+      setBranches(res.data?.branches ?? []);
+    } catch {
+      setBranches([]);
+    }
+  }, []);
+
+  const fetchLeaves = useCallback(async () => {
     try {
       setLoading(true);
-      const url = statusFilter ? `/leaves?status=${statusFilter}` : "/leaves";
-      const res = await api.get(url);
+      const res = await api.get("/leaves", {
+        params: {
+          ...(statusFilter ? { status: statusFilter } : {}),
+          ...(effectiveBranchId ? { branchId: effectiveBranchId } : {}),
+        },
+      });
       setLeaves(res.data.leaves ?? []);
     } catch {
       toast.error("Failed to load leave requests.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, effectiveBranchId]);
+
+  useEffect(() => {
+    void fetchCurrentUser();
+  }, [fetchCurrentUser]);
+
+  useEffect(() => {
+    if (isOrgAdmin) {
+      void fetchBranches();
+    }
+  }, [isOrgAdmin, fetchBranches]);
 
   useEffect(() => {
     void fetchLeaves();
-  }, [statusFilter]);
+  }, [fetchLeaves]);
 
   const filteredLeaves = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -49,12 +106,14 @@ export default function AdminLeavesPage() {
       const fullName =
         `${leave.employee.firstName} ${leave.employee.lastName}`.toLowerCase();
       const email = leave.employee.email.toLowerCase();
+      const branch = (leave.employee.branch?.name ?? "").toLowerCase();
       const department = (leave.employee.department?.name ?? "").toLowerCase();
       const type = leave.type.toLowerCase();
       const reason = leave.reason.toLowerCase();
       return (
         fullName.includes(q) ||
         email.includes(q) ||
+        branch.includes(q) ||
         department.includes(q) ||
         type.includes(q) ||
         reason.includes(q)
@@ -96,13 +155,36 @@ export default function AdminLeavesPage() {
               {status || "All"}
             </button>
           ))}
+
+          {isOrgAdmin && branches.length > 0 && (
+            <select
+              value={selectedBranchId}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
+              aria-label="Filter leave requests by branch"
+              className="ml-2 px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+            >
+              <option value="">All Branches</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                  {branch.city ? ` (${branch.city})` : ""}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {isBranchAdmin && (
+            <span className="ml-2 inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-200 text-slate-700">
+              Branch Scoped
+            </span>
+          )}
         </div>
 
         <input
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search employee, email, dept, reason..."
+          placeholder="Search employee, email, branch, dept..."
           aria-label="Search leave requests"
           className="w-72 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
@@ -141,6 +223,9 @@ export default function AdminLeavesPage() {
                         {leave.employee.email}
                       </p>
                       <p className="text-xs text-slate-500">
+                        {leave.employee.branch?.name
+                          ? `${leave.employee.branch.name} · `
+                          : ""}
                         {leave.employee.department?.name}
                       </p>
                     </td>

@@ -8,13 +8,22 @@ interface Signin {
   password: string;
 }
 
-function generateToken(userId: string, name: string, email: string, role: string): string {
+interface TokenPayload {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  organizationId: string | null;
+  branchId: string | null;
+}
+
+function generateToken(payload: TokenPayload): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new AppError('JWT_SECRET is not configured.', 500);
   }
 
-  return jwt.sign({ userId, name, email, role }, secret, { expiresIn: '7d' });
+  return jwt.sign(payload, secret, { expiresIn: '7d' });
 }
 
 export async function signinUser(data: Signin) {
@@ -30,6 +39,9 @@ export async function signinUser(data: Signin) {
     include: {
       employee: {
         select: { status: true },
+      },
+      organization: {
+        select: { isActive: true },
       },
     },
   });
@@ -47,17 +59,26 @@ export async function signinUser(data: Signin) {
     throw new AppError('Account is deactivated. Contact an administrator.', 403);
   }
 
+  if (user.role !== 'PlatformAdmin' && user.organization && !user.organization.isActive) {
+    throw new AppError('Organization is suspended. Contact platform support.', 403);
+  }
+
   const updatedUser = await prisma.user.update({
     where: { id: user.id },
     data: { lastLogin: new Date() },
   });
 
-  const token = generateToken(
-    updatedUser.id,
-    updatedUser.name,
-    updatedUser.email,
-    updatedUser.role
-  );
+  const organizationId = updatedUser.organizationId ?? null;
+  const branchId = updatedUser.branchId ?? null;
+
+  const token = generateToken({
+    userId: updatedUser.id,
+    name: updatedUser.name,
+    email: updatedUser.email,
+    role: updatedUser.role,
+    organizationId,
+    branchId,
+  });
 
   return {
     user: {
@@ -65,6 +86,8 @@ export async function signinUser(data: Signin) {
       email: updatedUser.email,
       name: updatedUser.name,
       role: updatedUser.role,
+      organizationId,
+      branchId,
       isActive: updatedUser.isActive,
       lastLogin: updatedUser.lastLogin,
     },

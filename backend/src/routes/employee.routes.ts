@@ -6,15 +6,20 @@ import {
   editEmployee,
   removeEmployee,
 } from "../controllers/employee.controller.ts";
-import { authorizeRoles } from "../middlewares/role.middleware.ts";
+import { requireOrgScope, requireRoles } from "../middlewares/rbac.middleware.ts";
+import { Role } from "../generated/prisma/client.ts";
 
 const router = express.Router();
 
-router.get("/", authorizeRoles("Admin"), getEmployees);
-router.get("/:id", authorizeRoles("Admin"), getEmployee);
-router.post("/", authorizeRoles("Admin"), addEmployee);
-router.put("/:id", authorizeRoles("Admin"), editEmployee);
-router.patch("/:id", authorizeRoles("Admin"), editEmployee);
-router.delete("/:id", authorizeRoles("Admin"), removeEmployee);
+const EMPLOYEE_ADMIN_ROLES = [Role.OrgAdmin, Role.BranchAdmin] as const;
+
+router.use(requireOrgScope);
+
+router.get("/", requireRoles(...EMPLOYEE_ADMIN_ROLES), getEmployees);
+router.get("/:id", requireRoles(...EMPLOYEE_ADMIN_ROLES), getEmployee);
+router.post("/", requireRoles(...EMPLOYEE_ADMIN_ROLES), addEmployee);
+router.put("/:id", requireRoles(...EMPLOYEE_ADMIN_ROLES), editEmployee);
+router.patch("/:id", requireRoles(...EMPLOYEE_ADMIN_ROLES), editEmployee);
+router.delete("/:id", requireRoles(...EMPLOYEE_ADMIN_ROLES), removeEmployee);
 
 export default router;

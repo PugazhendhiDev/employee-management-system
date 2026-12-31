@@ -1,7 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+
+interface BranchOption {
+  id: string;
+  name: string;
+  city?: string | null;
+}
+
+interface CurrentUser {
+  role?: string;
+  organizationId?: string | null;
+  branchId?: string | null;
+}
 
 interface DashboardStats {
   totalEmployees: number;
@@ -20,6 +32,7 @@ interface RecentLeave {
     firstName: string;
     lastName: string;
     designation: string;
+    branch?: { name: string } | null;
     department: { name: string };
   };
 }
@@ -32,11 +45,16 @@ interface TodayAttendance {
     firstName: string;
     lastName: string;
     designation: string;
+    branch?: { name: string } | null;
     department: { name: string };
   };
 }
 
 export default function AdminDashboard() {
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
   const [stats, setStats] = useState<DashboardStats>({
     totalEmployees: 0,
     totalDepartments: 0,
@@ -47,22 +65,68 @@ export default function AdminDashboard() {
   const [todayAttendance, setTodayAttendance] = useState<TodayAttendance[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const res = await api.get("/dashboard");
-        setStats(res.data.stats);
-        setRecentLeaves(res.data.recentLeaves);
-        setTodayAttendance(res.data.todayAttendance);
-      } catch {
-        toast.error("Failed to load dashboard summary.");
-      } finally {
-        setLoading(false);
-      }
-    };
+  const isOrgAdmin = currentUser?.role === "OrgAdmin";
+  const isBranchAdmin = currentUser?.role === "BranchAdmin";
 
-    fetchDashboard();
+  const effectiveBranchId = useMemo(() => {
+    if (isBranchAdmin) return currentUser?.branchId ?? undefined;
+    return selectedBranchId || undefined;
+  }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
+
+  const fetchCurrentUser = useCallback(async () => {
+    try {
+      const res = await api.get("/auth/verify");
+      setCurrentUser(res.data?.user ?? null);
+    } catch {
+      setCurrentUser(null);
+    }
   }, []);
+
+  const fetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get("/branches");
+      setBranches(res.data?.branches ?? []);
+    } catch {
+      setBranches([]);
+    }
+  }, []);
+
+  const fetchDashboard = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await api.get("/dashboard", {
+        params: effectiveBranchId ? { branchId: effectiveBranchId } : undefined,
+      });
+      setStats(
+        res.data?.stats ?? {
+          totalEmployees: 0,
+          totalDepartments: 0,
+          presentToday: 0,
+          pendingLeaves: 0,
+        }
+      );
+      setRecentLeaves(res.data?.recentLeaves ?? []);
+      setTodayAttendance(res.data?.todayAttendance ?? []);
+    } catch {
+      toast.error("Failed to load dashboard summary.");
+    } finally {
+      setLoading(false);
+    }
+  }, [effectiveBranchId]);
+
+  useEffect(() => {
+    void fetchCurrentUser();
+  }, [fetchCurrentUser]);
+
+  useEffect(() => {
+    if (isOrgAdmin) {
+      void fetchBranches();
+    }
+  }, [isOrgAdmin, fetchBranches]);
+
+  useEffect(() => {
+    void fetchDashboard();
+  }, [fetchDashboard]);
 
   if (loading) {
     return <p className="text-sm text-slate-500">Loading dashboard...</p>;
@@ -70,7 +134,38 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <ToastContainer/>
+      <ToastContainer />
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-lg font-semibold text-slate-900">
+            Dashboard Overview
+          </h1>
+          {isBranchAdmin && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-700">
+              Branch Scoped
+            </span>
+          )}
+        </div>
+
+        {isOrgAdmin && branches.length > 0 && (
+          <select
+            value={selectedBranchId}
+            onChange={(e) => setSelectedBranchId(e.target.value)}
+            aria-label="Filter dashboard by branch"
+            className="px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">All Branches</option>
+            {branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+                {branch.city ? ` (${branch.city})` : ""}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
@@ -139,6 +234,9 @@ export default function AdminDashboard() {
                       {leave.employee.firstName} {leave.employee.lastName}
                     </p>
                     <p className="text-xs text-slate-500">
+                      {leave.employee.branch?.name
+                        ? `${leave.employee.branch.name} • `
+                        : ""}
                       {leave.type} •{" "}
                       {new Date(leave.startDate).toLocaleDateString()} –{" "}
                       {new Date(leave.endDate).toLocaleDateString()}
@@ -182,6 +280,9 @@ export default function AdminDashboard() {
                       {record.employee.firstName} {record.employee.lastName}
                     </p>
                     <p className="text-xs text-slate-500">
+                      {record.employee.branch?.name
+                        ? `${record.employee.branch.name} • `
+                        : ""}
                       {record.employee.department.name} •{" "}
                       {record.checkIn
                         ? new Date(record.checkIn).toLocaleTimeString([], {

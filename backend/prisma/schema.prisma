@@ -63,6 +63,7 @@ model Branch {
   isActive       Boolean      @default(true) @map("is_active")
   users          User[]
   employees      Employee[]
+  departments    Department[]
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamp(0)
   updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
 
@@ -99,6 +100,8 @@ model Department {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @map("organization_id") @db.Uuid
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branchId       String?      @map("branch_id") @db.Uuid
+  branch         Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
   name           String       @db.VarChar(100)
   description    String?      @db.VarChar(255)
   employees      Employee[]
@@ -107,6 +110,7 @@ model Department {
 
   @@unique([organizationId, name])
   @@index([organizationId])
+  @@index([branchId])
   @@map("departments")
 }
 

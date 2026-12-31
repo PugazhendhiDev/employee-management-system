@@ -1,6 +1,7 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { AppError } from '../utils/AppError.ts';
-import { AttendanceStatus } from '../generated/prisma/client.ts';
+import { AttendanceStatus, Role } from '../generated/prisma/client.ts';
+import { getBranchScope } from '../utils/tenantScope.ts';
 import {
   getAllAttendance,
   getAttendanceByUserId,
@@ -11,15 +12,25 @@ import {
 
 const validStatuses: AttendanceStatus[] = ['Present', 'Absent', 'Late', 'HalfDay'];
 
+function isAdminRole(role: Role | undefined): boolean {
+  return role === Role.OrgAdmin || role === Role.BranchAdmin;
+}
+
 export async function getAttendance(req: Request, res: Response): Promise<void> {
-  if (req.user?.role === 'Admin') {
-    const dateParam = req.query.date as string | undefined;
-    const records = await getAllAttendance(dateParam);
+  const user = req.user!;
+
+  if (isAdminRole(user.role)) {
+    const requestedBranchId =
+      typeof req.query.branchId === 'string' ? req.query.branchId : undefined;
+    const scope = getBranchScope(user, requestedBranchId);
+    const dateParam =
+      typeof req.query.date === 'string' ? req.query.date : undefined;
+    const records = await getAllAttendance(scope, dateParam);
     res.status(200).json({ attendance: records });
     return;
   }
 
-  const records = await getAttendanceByUserId(req.user!.userId);
+  const records = await getAttendanceByUserId(user.userId);
   res.status(200).json({ attendance: records });
 }
 
@@ -40,8 +51,10 @@ export async function clockOut(req: Request, res: Response): Promise<void> {
 }
 
 export async function markAttendance(req: Request, res: Response): Promise<void> {
+  const user = req.user!;
   const {
     employeeId,
+    branchId,
     date,
     checkIn,
     checkOut,
@@ -50,6 +63,11 @@ export async function markAttendance(req: Request, res: Response): Promise<void>
     isManualLock,
     remarks,
   } = req.body;
+
+  const scope = getBranchScope(
+    user,
+    typeof branchId === 'string' ? branchId : undefined
+  );
 
   if (!employeeId || !date || !status) {
     throw new AppError('Employee ID, date, and status are required.', 400);
@@ -96,7 +114,7 @@ export async function markAttendance(req: Request, res: Response): Promise<void>
         ? null
         : undefined;
 
-  const record = await upsertManualAttendance({
+  const record = await upsertManualAttendance(scope, {
     employeeId,
     date: requestedDateStr,
     checkIn: parsedCheckIn,

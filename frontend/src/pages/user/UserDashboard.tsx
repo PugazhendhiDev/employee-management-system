@@ -1,14 +1,31 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+import { formatBusinessDate, formatUtcTime } from "../../utils/attendance-time";
+
+const TZ_STORAGE_KEY = "ems_display_tz_prefs";
+
+type DisplayTzMode = "auto" | "manual";
+
+interface DisplayTzPrefs {
+  mode: DisplayTzMode;
+  manualTimeZone: string;
+}
 
 interface UserDashboardData {
   employee: {
     firstName: string;
     lastName: string;
     designation: string;
+    timezone?: string;
+    branch?: {
+      id: string;
+      name: string;
+      city?: string | null;
+      timezone?: string;
+    } | null;
     department: { name: string };
   };
   todayAttendance: {
@@ -31,32 +48,84 @@ interface UserDashboardData {
   }[];
 }
 
+function getDeviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+  } catch {
+    return "Asia/Kolkata";
+  }
+}
+
+function isValidTimeZone(tz: string): boolean {
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function loadDisplayTzPrefs(): DisplayTzPrefs {
+  const deviceTz = getDeviceTimeZone();
+  try {
+    const raw = localStorage.getItem(TZ_STORAGE_KEY);
+    if (!raw) return { mode: "auto", manualTimeZone: deviceTz };
+    const parsed = JSON.parse(raw) as Partial<DisplayTzPrefs>;
+    const mode: DisplayTzMode = parsed.mode === "manual" ? "manual" : "auto";
+    const manualTimeZone =
+      parsed.manualTimeZone && isValidTimeZone(parsed.manualTimeZone)
+        ? parsed.manualTimeZone
+        : deviceTz;
+    return { mode, manualTimeZone };
+  } catch {
+    return { mode: "auto", manualTimeZone: deviceTz };
+  }
+}
+
 export default function UserDashboard() {
+  const deviceTz = getDeviceTimeZone();
+
   const [data, setData] = useState<UserDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [clocking, setClocking] = useState<boolean>(false);
+  const [tzPrefs, setTzPrefs] = useState<DisplayTzPrefs>(() => loadDisplayTzPrefs());
 
-  const fetchDashboard = async () => {
+  const activeDisplayTz =
+    tzPrefs.mode === "auto" ? deviceTz : tzPrefs.manualTimeZone;
+
+  const fetchDashboard = useCallback(async () => {
     try {
       const res = await api.get("/dashboard");
-      setData(res.data);
+      setData(res.data ?? null);
     } catch {
       toast.error("Failed to load your dashboard.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchDashboard();
+    void fetchDashboard();
+  }, [fetchDashboard]);
+
+  useEffect(() => {
+    const syncPrefs = () => setTzPrefs(loadDisplayTzPrefs());
+    window.addEventListener("ems-display-tz-updated", syncPrefs);
+    window.addEventListener("storage", syncPrefs);
+    return () => {
+      window.removeEventListener("ems-display-tz-updated", syncPrefs);
+      window.removeEventListener("storage", syncPrefs);
+    };
   }, []);
 
   const handleClockIn = async () => {
     try {
       setClocking(true);
-      await api.post("/attendance/check-in");
+      await api.post("/attendance/check-in", {
+        clientTimeZone: activeDisplayTz,
+      });
       toast.success("Checked in successfully!");
-      fetchDashboard();
+      await fetchDashboard();
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(error.response?.data?.message || "Check-in failed.");
@@ -69,9 +138,11 @@ export default function UserDashboard() {
   const handleClockOut = async () => {
     try {
       setClocking(true);
-      await api.post("/attendance/check-out");
+      await api.post("/attendance/check-out", {
+        clientTimeZone: activeDisplayTz,
+      });
       toast.success("Checked out successfully!");
-      fetchDashboard();
+      await fetchDashboard();
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(error.response?.data?.message || "Check-out failed.");
@@ -97,7 +168,7 @@ export default function UserDashboard() {
 
   return (
     <div className="space-y-6">
-      <ToastContainer/>
+      <ToastContainer />
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">
@@ -105,7 +176,25 @@ export default function UserDashboard() {
           </h2>
           <p className="text-sm text-slate-500">
             {employee.designation} • {employee.department.name}
+            {employee.branch?.name ? ` • ${employee.branch.name}` : ""}
           </p>
+          {todayAttendance?.checkIn && (
+            <p className="mt-1 text-xs text-slate-500">
+              Today&apos;s Check-In:{" "}
+              <span className="font-medium text-slate-700">
+                {formatUtcTime(todayAttendance.checkIn, activeDisplayTz)} ({activeDisplayTz})
+              </span>
+              {todayAttendance.checkOut && (
+                <>
+                  {" "}
+                  • Check-Out:{" "}
+                  <span className="font-medium text-slate-700">
+                    {formatUtcTime(todayAttendance.checkOut, activeDisplayTz)}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -113,7 +202,7 @@ export default function UserDashboard() {
             <button
               type="button"
               disabled={clocking}
-              onClick={handleClockIn}
+              onClick={() => void handleClockIn()}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 rounded-lg transition cursor-pointer"
             >
               {clocking ? "Processing..." : "Check In"}
@@ -122,7 +211,7 @@ export default function UserDashboard() {
             <button
               type="button"
               disabled={clocking}
-              onClick={handleClockOut}
+              onClick={() => void handleClockOut()}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:bg-amber-400 rounded-lg transition cursor-pointer"
             >
               {clocking ? "Processing..." : "Check Out"}
@@ -191,8 +280,8 @@ export default function UserDashboard() {
                 <div>
                   <p className="font-medium text-slate-900">{leave.type}</p>
                   <p className="text-xs text-slate-500 tabular-nums">
-                    {new Date(leave.startDate).toLocaleDateString()} –{" "}
-                    {new Date(leave.endDate).toLocaleDateString()}
+                    {formatBusinessDate(leave.startDate)} –{" "}
+                    {formatBusinessDate(leave.endDate)}
                   </p>
                 </div>
                 <span

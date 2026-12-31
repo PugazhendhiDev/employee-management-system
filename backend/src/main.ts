@@ -19,6 +19,8 @@ import attendanceRoute from "./routes/attendance.routes.ts";
 import dashboardRoute from "./routes/dashboard.routes.ts";
 import profileRoute from "./routes/profile.routes.ts";
 import shiftRoutes from "./routes/shift.routes.ts";
+import platformRoutes from "./routes/platform.routes.ts";
+import branchRoute from "./routes/branch.routes.ts";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -28,11 +30,12 @@ app.set("trust proxy", 1);
 app.use(helmet());
 app.use(express.json({ limit: "1mb" }));
 
-const allowedOrigins: string[] = process.env.ALLOWED_ORIGINS?.split(",").map(origin => origin.trim()) ?? [];
+const allowedOrigins: string[] =
+  process.env.ALLOWED_ORIGINS?.split(",").map((origin) => origin.trim()) ?? [];
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
     credentials: true,
   })
 );
@@ -76,6 +79,8 @@ app.use("/auth", authFloodLimiter, authRoute);
 const protectedApi = express.Router();
 protectedApi.use(verifyToken, userApiLimiter);
 
+protectedApi.use("/branches", branchRoute);
+protectedApi.use("/platform", platformRoutes);
 protectedApi.use("/departments", departmentRoute);
 protectedApi.use("/employees", employeeRoute);
 protectedApi.use("/leaves", leaveRoute);
@@ -89,6 +94,16 @@ app.use(protectedApi);
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (err instanceof AppError) {
     res.status(err.status).json({ message: err.message });
+    return;
+  }
+
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: string }).code === "P2025"
+  ) {
+    res.status(404).json({ message: "Requested resource not found." });
     return;
   }
 

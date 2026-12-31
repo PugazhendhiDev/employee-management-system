@@ -1,19 +1,10 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import api from "../../api/axios";
+import { formatBusinessDate, TIMEZONE_OPTIONS } from "../../utils/attendance-time";
 
 const TZ_STORAGE_KEY = "ems_display_tz_prefs";
-
-const COMMON_TIMEZONES = [
-    "Asia/Kolkata",
-    "America/New_York",
-    "America/Chicago",
-    "America/Los_Angeles",
-    "Europe/London",
-    "Asia/Singapore",
-    "UTC",
-] as const;
 
 type DisplayTzMode = "auto" | "manual";
 
@@ -63,6 +54,19 @@ interface ProfileData {
     name: string;
     email: string;
     role: string;
+    organizationId?: string | null;
+    branchId?: string | null;
+    organization?: {
+        id: string;
+        name: string;
+        slug?: string;
+    } | null;
+    branch?: {
+        id: string;
+        name: string;
+        city?: string | null;
+        timezone?: string;
+    } | null;
     lastLogin: string | null;
     createdAt: string;
     employee: {
@@ -75,6 +79,7 @@ interface ProfileData {
         status: string;
         timezone?: string;
         shift?: { name: string; timeZone: string } | null;
+        branch?: { id: string; name: string; timezone?: string } | null;
         department: { name: string };
     } | null;
 }
@@ -105,36 +110,68 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
     const [newPassword, setNewPassword] = useState<string>("");
     const [confirmPassword, setConfirmPassword] = useState<string>("");
 
-    const syncFormFields = (data: ProfileData) => {
-        setAdminName(data.name);
+    const syncFormFields = useCallback((data: ProfileData) => {
+        setAdminName(data.name || "");
         if (data.employee) {
             setFirstName(data.employee.firstName);
             setLastName(data.employee.lastName);
             setPhone(data.employee.phone || "");
         }
         const prefs = loadDisplayTzPrefs(
-            data.employee?.shift?.timeZone || data.employee?.timezone
+            data.employee?.shift?.timeZone ||
+                data.employee?.timezone ||
+                data.branch?.timezone
         );
         setTzMode(prefs.mode);
         setManualTz(prefs.manualTimeZone);
-    };
+    }, []);
 
-    const loadProfile = async () => {
+    const loadProfile = useCallback(async () => {
         try {
             const res = await api.get("/profile");
-            const data: ProfileData = res.data.profile;
-            setProfile(data);
-            syncFormFields(data);
-        } catch {
+            const data: ProfileData | null = res.data?.profile ?? res.data?.user ?? null;
+            if (data) {
+                setProfile(data);
+                syncFormFields(data);
+                return;
+            }
+        } catch (error) {
+            // Fallback for PlatformAdmin if /profile is not provisioned for platform accounts
+            if (axios.isAxiosError(error) && (error.response?.status === 404 || error.response?.status === 403)) {
+                try {
+                    const verifyRes = await api.get("/auth/verify");
+                    const u = verifyRes.data?.user;
+                    if (u) {
+                        const fallbackProfile: ProfileData = {
+                            id: u.id ?? "",
+                            name: u.name ?? u.email ?? "Platform Admin",
+                            email: u.email ?? "",
+                            role: u.role ?? "PlatformAdmin",
+                            organizationId: u.organizationId ?? null,
+                            branchId: u.branchId ?? null,
+                            organization: null,
+                            branch: null,
+                            lastLogin: null,
+                            createdAt: new Date().toISOString(),
+                            employee: null,
+                        };
+                        setProfile(fallbackProfile);
+                        syncFormFields(fallbackProfile);
+                        return;
+                    }
+                } catch {
+                    // fall through to toast below
+                }
+            }
             toast.error("Failed to load profile.");
         } finally {
             setLoading(false);
         }
-    };
+    }, [syncFormFields]);
 
     useEffect(() => {
-        loadProfile();
-    }, []);
+        void loadProfile();
+    }, [loadProfile]);
 
     const handleToggleEdit = () => {
         if (!editing && profile) {
@@ -143,14 +180,18 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
         setEditing((prev) => !prev);
     };
 
-    const handleProfileSave = async (e: SubmitEvent<HTMLFormElement>) => {
+    const handleProfileSave = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         try {
             setSavingProfile(true);
             const payload = profile?.employee
-                ? { firstName, lastName, phone }
-                : { name: adminName };
+                ? {
+                      firstName: firstName.trim(),
+                      lastName: lastName.trim(),
+                      phone: phone.trim() || null,
+                  }
+                : { name: adminName.trim() };
 
             const res = await api.put("/profile", payload);
             const updated: ProfileData = res.data.profile;
@@ -173,12 +214,13 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
         }
     };
 
-    const handleDisplayTzSave = async (e: SubmitEvent<HTMLFormElement>) => {
+    const handleDisplayTzSave = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         const resolvedTz = tzMode === "auto" ? deviceTz : manualTz;
         if (!isValidTimeZone(resolvedTz)) {
-            return toast.error("Please select a valid IANA timezone.");
+            toast.error("Please select a valid IANA timezone.");
+            return;
         }
 
         try {
@@ -199,7 +241,7 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
             if (axios.isAxiosError(error)) {
                 toast.error(
                     error.response?.data?.message ||
-                    "Display timezone saved locally, but server sync failed."
+                        "Display timezone saved locally, but server sync failed."
                 );
             }
         } finally {
@@ -207,15 +249,17 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
         }
     };
 
-    const handlePasswordSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+    const handlePasswordSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
         if (newPassword.length < 6) {
-            return toast.error("New password must be at least 6 characters long.");
+            toast.error("New password must be at least 6 characters long.");
+            return;
         }
 
         if (newPassword !== confirmPassword) {
-            return toast.error("New passwords do not match.");
+            toast.error("New passwords do not match.");
+            return;
         }
 
         try {
@@ -244,11 +288,20 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
         return <p className="text-sm text-red-600">Unable to load profile.</p>;
     }
 
+    const isPlatformAdmin = profile.role === "PlatformAdmin";
     const shiftZone =
         profile.employee?.shift?.timeZone ||
         profile.employee?.timezone ||
+        profile.branch?.timezone ||
         "Asia/Kolkata";
     const activeDisplayTz = tzMode === "auto" ? deviceTz : manualTz;
+    const branchName = profile.employee?.branch?.name ?? profile.branch?.name ?? null;
+    const branchLabel = isPlatformAdmin
+        ? "Platform-wide"
+        : branchName || (profile.branchId ? "Branch assigned" : "Org-wide");
+    const orgName = isPlatformAdmin
+        ? "EMS Platform"
+        : profile.organization?.name ?? null;
 
     return (
         <div className="w-full space-y-6">
@@ -267,6 +320,8 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                                 <span className="font-medium text-slate-700">
                                     {profile.role}
                                 </span>
+                                {orgName ? ` • ${orgName}` : ""}
+                                {!isPlatformAdmin && branchName ? ` (${branchName})` : ""}
                             </p>
                         </div>
                     </div>
@@ -360,6 +415,12 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                             </p>
                         </div>
                         <div>
+                            <p className="text-xs uppercase text-slate-500">Branch</p>
+                            <p className="font-medium text-slate-900 mt-1">
+                                {branchLabel}
+                            </p>
+                        </div>
+                        <div>
                             <p className="text-xs uppercase text-slate-500">Phone</p>
                             <p className="font-medium text-slate-900 mt-1">
                                 {profile.employee.phone || "—"}
@@ -368,7 +429,7 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                         <div>
                             <p className="text-xs uppercase text-slate-500">Joining Date</p>
                             <p className="font-medium text-slate-900 mt-1 tabular-nums">
-                                {new Date(profile.employee.joiningDate).toLocaleDateString()}
+                                {formatBusinessDate(profile.employee.joiningDate)}
                             </p>
                         </div>
                         <div>
@@ -377,7 +438,7 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                                 {profile.employee.status}
                             </p>
                         </div>
-                        <div>
+                        <div className="sm:col-span-2 md:col-span-3">
                             <p className="text-xs uppercase text-slate-500">Assigned Shift TZ</p>
                             <p className="font-medium text-slate-900 mt-1">
                                 {profile.employee.shift?.name ?? "Default"} · {shiftZone}
@@ -385,9 +446,24 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                         </div>
                     </div>
                 ) : (
-                    <p className="text-sm text-slate-500">
-                        System administrator account.
-                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <p className="text-xs uppercase text-slate-500">Scope</p>
+                            <p className="font-medium text-slate-900 mt-1">
+                                {isPlatformAdmin
+                                    ? "Platform-wide administrator account."
+                                    : `${orgName ?? "Organization"} administrator account · ${branchLabel}.`}
+                            </p>
+                        </div>
+                        {profile.lastLogin && (
+                            <div>
+                                <p className="text-xs uppercase text-slate-500">Last Login</p>
+                                <p className="font-medium text-slate-900 mt-1 tabular-nums">
+                                    {formatBusinessDate(profile.lastLogin)}
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 )}
             </div>
 
@@ -398,7 +474,7 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                             Display Timezone
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
-                            Controls how timestamps are displayed to you. Attendance & shift
+                            Controls how timestamps are displayed to you. Attendance &amp; shift
                             cutoffs remain governed by {shiftZone}.
                         </p>
                     </div>
@@ -436,9 +512,9 @@ export default function ProfilePage({ onProfileUpdate }: ProfilePageProps) {
                                 onChange={(e) => setManualTz(e.target.value)}
                                 className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                             >
-                                {COMMON_TIMEZONES.map((tz) => (
-                                    <option key={tz} value={tz}>
-                                        {tz}
+                                {TIMEZONE_OPTIONS.map((tz) => (
+                                    <option key={tz.value} value={tz.value}>
+                                        {tz.label}
                                     </option>
                                 ))}
                             </select>

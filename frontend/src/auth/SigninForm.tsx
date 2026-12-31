@@ -1,8 +1,9 @@
-import { useState, type ChangeEvent, type SubmitEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import api from "../api/axios";
 import { ToastContainer, toast } from "react-toastify";
+import type { AuthUser } from "../types/auth";
 
 interface SigninFormData {
   email: string;
@@ -10,12 +11,7 @@ interface SigninFormData {
 }
 
 interface SigninFormProps {
-  onAuthSuccess?: (user: {
-    userId: string;
-    name: string;
-    email: string;
-    role: "Admin" | "User";
-  }) => void;
+  onAuthSuccess?: (user: AuthUser) => void;
 }
 
 export default function SigninForm({ onAuthSuccess }: SigninFormProps) {
@@ -25,25 +21,34 @@ export default function SigninForm({ onAuthSuccess }: SigninFormProps) {
   });
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("reason") === "suspended") {
+      toast.error("Your account or organization is suspended or deactivated.");
+    }
+  }, [searchParams]);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const email = formData.email.trim();
     const { password } = formData;
 
     if (!email || !password) {
-      return toast.error("All fields are required.");
+      toast.error("All fields are required.");
+      return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
-      return toast.error("Please enter a valid email address.");
+      toast.error("Please enter a valid email address.");
+      return;
     }
 
     try {
@@ -55,10 +60,31 @@ export default function SigninForm({ onAuthSuccess }: SigninFormProps) {
         { withCredentials: true }
       );
 
-      if (onAuthSuccess && response.data?.user) {
-        onAuthSuccess(response.data.user);
+      const rawUser = response.data?.user;
+      if (rawUser) {
+        const normalizedUser: AuthUser = {
+          userId: rawUser.userId ?? rawUser.id,
+          name: rawUser.name,
+          email: rawUser.email,
+          role: rawUser.role,
+          organizationId: rawUser.organizationId ?? null,
+          branchId: rawUser.branchId ?? null,
+          isActive: rawUser.isActive,
+        };
+
+        if (onAuthSuccess) {
+          onAuthSuccess(normalizedUser);
+        }
+
+        const destination =
+          normalizedUser.role === "PlatformAdmin"
+            ? "/platform/organizations"
+            : "/";
+        navigate(destination, { replace: true });
+        return;
       }
-      navigate("/");
+
+      navigate("/", { replace: true });
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(

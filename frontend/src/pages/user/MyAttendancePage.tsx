@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
@@ -23,6 +23,11 @@ interface AttendanceRecord {
     isAutoClosed?: boolean;
     remarks?: string | null;
     shiftTimeZone?: string;
+    branch?: {
+        id: string;
+        name: string;
+        timezone?: string;
+    } | null;
 }
 
 function getDeviceTimeZone(): string {
@@ -59,6 +64,18 @@ function loadDisplayTzPrefs(): DisplayTzPrefs {
     }
 }
 
+function formatDateInZone(isoOrDate: string, timeZone: string): string {
+    const zone = isValidTimeZone(timeZone) ? timeZone : "Asia/Kolkata";
+    const parsed = new Date(isoOrDate);
+    if (Number.isNaN(parsed.getTime())) return isoOrDate.slice(0, 10);
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(parsed);
+}
+
 export default function MyAttendancePage() {
     const deviceTz = getDeviceTimeZone();
 
@@ -70,12 +87,12 @@ export default function MyAttendancePage() {
     const activeDisplayTz =
         tzPrefs.mode === "auto" ? deviceTz : tzPrefs.manualTimeZone;
 
-    const fetchMyAttendance = async () => {
+    const fetchMyAttendance = useCallback(async () => {
         try {
             setLoading(true);
             const res = await api.get("/attendance/me");
             const data = res.data;
-            const list = Array.isArray(data)
+            const list: AttendanceRecord[] = Array.isArray(data)
                 ? data
                 : data.records ?? data.attendances ?? data.attendance ?? data.data ?? [];
             setRecords(list);
@@ -84,11 +101,11 @@ export default function MyAttendancePage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
-        fetchMyAttendance();
-    }, []);
+        void fetchMyAttendance();
+    }, [fetchMyAttendance]);
 
     useEffect(() => {
         const syncPrefs = () => setTzPrefs(loadDisplayTzPrefs());
@@ -101,9 +118,13 @@ export default function MyAttendancePage() {
     }, []);
 
     const latestRecord = records[0];
-    const todayUtc = new Date().toISOString().slice(0, 10);
+    const todayInZone = formatDateInZone(new Date().toISOString(), activeDisplayTz);
     const todayRecord =
-        records.find((r) => r.date.slice(0, 10) === todayUtc) ?? latestRecord;
+        records.find(
+            (r) =>
+                r.date.slice(0, 10) === todayInZone ||
+                formatDateInZone(r.date, r.shiftTimeZone || activeDisplayTz) === todayInZone
+        ) ?? latestRecord;
     const hasOpenShift = Boolean(
         (todayRecord?.checkIn && !todayRecord?.checkOut) ||
             (latestRecord?.checkIn && !latestRecord?.checkOut)
@@ -115,7 +136,7 @@ export default function MyAttendancePage() {
         try {
             setClocking(true);
             await api.post("/attendance/check-in", {
-                clientTimeZone: deviceTz,
+                clientTimeZone: activeDisplayTz,
             });
             toast.success("Checked in.");
             await fetchMyAttendance();
@@ -132,7 +153,7 @@ export default function MyAttendancePage() {
         try {
             setClocking(true);
             await api.post("/attendance/check-out", {
-                clientTimeZone: deviceTz,
+                clientTimeZone: activeDisplayTz,
             });
             toast.success("Checked out.");
             await fetchMyAttendance();
@@ -163,7 +184,7 @@ export default function MyAttendancePage() {
                     <button
                         type="button"
                         disabled={clocking || !canCheckIn}
-                        onClick={handleClockIn}
+                        onClick={() => void handleClockIn()}
                         className="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition cursor-pointer"
                     >
                         {clocking ? "Saving..." : "Check In"}
@@ -171,7 +192,7 @@ export default function MyAttendancePage() {
                     <button
                         type="button"
                         disabled={clocking || !canCheckOut}
-                        onClick={handleClockOut}
+                        onClick={() => void handleClockOut()}
                         className="px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition cursor-pointer"
                     >
                         {clocking ? "Saving..." : "Check Out"}
@@ -197,14 +218,19 @@ export default function MyAttendancePage() {
                             </thead>
                             <tbody className="divide-y divide-slate-200 text-sm">
                                 {records.map((rec) => {
-                                    const shiftTz = rec.shiftTimeZone;
+                                    const shiftTz = rec.shiftTimeZone ?? rec.branch?.timezone;
                                     const showShiftHint =
                                         Boolean(shiftTz) && shiftTz !== activeDisplayTz;
 
                                     return (
                                         <tr key={rec.id} className="hover:bg-slate-50">
                                             <td className="py-3.5 px-6 font-medium text-slate-900">
-                                                {formatBusinessDate(rec.date)}
+                                                <div>{formatBusinessDate(rec.date)}</div>
+                                                {rec.branch?.name && (
+                                                    <div className="text-xs font-normal text-slate-500">
+                                                        {rec.branch.name}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="py-3.5 px-6 text-slate-700">
                                                 {rec.checkIn ? (

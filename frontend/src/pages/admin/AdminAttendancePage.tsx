@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { toast, ToastContainer } from 'react-toastify';
 import api from '../../api/axios';
@@ -25,6 +25,12 @@ interface DisplayTzPrefs {
   manualTimeZone: string;
 }
 
+interface BranchOption {
+  id: string;
+  name: string;
+  city?: string | null;
+}
+
 interface EmployeeOption {
   id: string;
   firstName: string;
@@ -34,6 +40,12 @@ interface EmployeeOption {
   joiningDate?: string | null;
   createdAt?: string;
   timezone?: string;
+  branchId?: string | null;
+  branch?: {
+    id: string;
+    name: string;
+    city?: string | null;
+  } | null;
   shift?: {
     id: string;
     name: string;
@@ -59,6 +71,12 @@ interface RosterRow {
   date: string;
   record: AttendanceRecord | null;
   isUnrecorded: boolean;
+}
+
+interface CurrentUser {
+  role?: string;
+  organizationId?: string | null;
+  branchId?: string | null;
 }
 
 function getBrowserTimeZone(): string {
@@ -221,6 +239,10 @@ export default function AdminAttendancePage() {
   const today = getLocalTodayDate();
   const browserZone = getBrowserTimeZone();
 
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+
   const [profilePrefs, setProfilePrefs] = useState<DisplayTzPrefs>(() =>
     loadProfileDisplayTzPrefs()
   );
@@ -238,6 +260,14 @@ export default function AdminAttendancePage() {
 
   const [editingRow, setEditingRow] = useState<RosterRow | null>(null);
   const [editForm, setEditForm] = useState(EMPTY_FORM);
+
+  const isOrgAdmin = currentUser?.role === 'OrgAdmin';
+  const isBranchAdmin = currentUser?.role === 'BranchAdmin';
+
+  const effectiveBranchId = useMemo(() => {
+    if (isBranchAdmin) return currentUser?.branchId ?? undefined;
+    return selectedBranchId || undefined;
+  }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
 
   useEffect(() => {
     const syncPrefs = () => {
@@ -264,9 +294,32 @@ export default function AdminAttendancePage() {
 
   const { min: dtMin, max: dtMax } = getLocalMinMaxDateTime(dateFilter);
 
-  const fetchEmployees = async () => {
+  const fetchCurrentUser = useCallback(async () => {
     try {
-      const res = await api.get('/employees', { params: { includeInactive: true } });
+      const res = await api.get('/auth/verify');
+      setCurrentUser(res.data?.user ?? null);
+    } catch {
+      setCurrentUser(null);
+    }
+  }, []);
+
+  const fetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get('/branches');
+      setBranches(res.data?.branches ?? []);
+    } catch {
+      setBranches([]);
+    }
+  }, []);
+
+  const fetchEmployees = useCallback(async (branchId?: string) => {
+    try {
+      const res = await api.get('/employees', {
+        params: {
+          includeInactive: true,
+          ...(branchId ? { branchId } : {}),
+        },
+      });
       const list: EmployeeOption[] = Array.isArray(res.data)
         ? res.data
         : res.data.employees ?? res.data.data ?? [];
@@ -274,13 +327,18 @@ export default function AdminAttendancePage() {
     } catch {
       toast.error('Failed to load employees.');
     }
-  };
+  }, []);
 
-  const fetchAttendance = async (selectedDate: string) => {
+  const fetchAttendance = useCallback(async (selectedDate: string, branchId?: string) => {
     try {
       setLoading(true);
       const clampedDate = clampToTodayDate(selectedDate);
-      const res = await api.get(`/attendance?date=${encodeURIComponent(clampedDate)}`);
+      const res = await api.get('/attendance', {
+        params: {
+          date: clampedDate,
+          ...(branchId ? { branchId } : {}),
+        },
+      });
       const data = res.data;
       const list: AttendanceRecord[] = Array.isArray(data)
         ? data
@@ -291,15 +349,25 @@ export default function AdminAttendancePage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    void fetchEmployees();
   }, []);
 
   useEffect(() => {
-    void fetchAttendance(dateFilter);
-  }, [dateFilter]);
+    void fetchCurrentUser();
+  }, [fetchCurrentUser]);
+
+  useEffect(() => {
+    if (isOrgAdmin) {
+      void fetchBranches();
+    }
+  }, [isOrgAdmin, fetchBranches]);
+
+  useEffect(() => {
+    void fetchEmployees(effectiveBranchId);
+  }, [fetchEmployees, effectiveBranchId]);
+
+  useEffect(() => {
+    void fetchAttendance(dateFilter, effectiveBranchId);
+  }, [fetchAttendance, dateFilter, effectiveBranchId]);
 
   const rosterRows = useMemo<RosterRow[]>(() => {
     const recordByEmpId = new Map<string, AttendanceRecord>();
@@ -324,6 +392,7 @@ export default function AdminAttendancePage() {
         employee: {
           ...emp,
           email: emp.email ?? rec?.employee.email,
+          branch: emp.branch ?? rec?.employee.branch,
           shift: emp.shift ?? rec?.employee.shift,
           timezone: emp.timezone ?? rec?.employee.timezone,
         },
@@ -353,12 +422,14 @@ export default function AdminAttendancePage() {
     return rosterRows.filter((row) => {
       const fullName = `${row.employee.firstName} ${row.employee.lastName}`.toLowerCase();
       const email = (row.employee.email ?? '').toLowerCase();
+      const branchName = (row.employee.branch?.name ?? '').toLowerCase();
       const shiftName = (row.employee.shift?.name ?? '').toLowerCase();
       const shiftZone = (row.employee.shift?.timeZone || row.employee.timezone || '').toLowerCase();
       const statusLabel = (row.record?.status ?? 'Not Checked In').toLowerCase();
       return (
         fullName.includes(q) ||
         email.includes(q) ||
+        branchName.includes(q) ||
         shiftName.includes(q) ||
         shiftZone.includes(q) ||
         statusLabel.includes(q)
@@ -448,7 +519,7 @@ export default function AdminAttendancePage() {
       toast.success(
         editingRow.isUnrecorded ? 'Attendance record created.' : 'Attendance updated.'
       );
-      await fetchAttendance(targetDate);
+      await fetchAttendance(targetDate, effectiveBranchId);
       setEditingRow(null);
       setEditForm(EMPTY_FORM);
     } catch (error) {
@@ -466,7 +537,14 @@ export default function AdminAttendancePage() {
 
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">Attendance Roster</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg font-semibold text-slate-900">Attendance Roster</h1>
+            {isBranchAdmin && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-700">
+                Branch Scoped
+              </span>
+            )}
+          </div>
           <p className="text-sm text-slate-500">
             Policy cutoffs follow each employee's shift zone. Profile display TZ:{' '}
             <span className="font-medium text-slate-700">{activeProfileDisplayZone}</span> (
@@ -479,10 +557,30 @@ export default function AdminAttendancePage() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search name, email, TZ..."
+            placeholder="Search name, email, branch, TZ..."
             aria-label="Search employees"
             className="w-60 px-3.5 py-2 text-sm border border-slate-300 rounded-lg text-slate-900"
           />
+
+          {isOrgAdmin && branches.length > 0 && (
+            <select
+              value={selectedBranchId}
+              onChange={(e) => {
+                setSelectedBranchId(e.target.value);
+                setEditingRow(null);
+              }}
+              aria-label="Filter attendance by branch"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900"
+            >
+              <option value="">All Branches</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                  {branch.city ? ` (${branch.city})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             value={viewerMode}
@@ -562,6 +660,7 @@ export default function AdminAttendancePage() {
                           <div className="text-xs text-slate-600">{row.employee.email}</div>
                         )}
                         <div className="text-xs text-slate-400">
+                          {row.employee.branch?.name ? `${row.employee.branch.name} · ` : ''}
                           {row.employee.shift?.name || 'Default'} · {shiftZone}
                         </div>
                       </td>

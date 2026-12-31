@@ -1,13 +1,16 @@
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../utils/AppError.ts';
 import { prisma } from '../lib/prisma.ts';
+import { Role } from '../generated/prisma/client.ts';
 
 export interface JwtUserPayload {
   userId: string;
   name: string;
   email: string;
-  role: string;
+  role: Role;
+  organizationId: string | null;
+  branchId: string | null;
 }
 
 declare global {
@@ -48,8 +51,6 @@ export async function verifyToken(
       typeof decoded !== 'object' ||
       decoded === null ||
       !('userId' in decoded) ||
-      !('name' in decoded) ||
-      !('email' in decoded) ||
       !('role' in decoded)
     ) {
       next(new AppError('Invalid token payload.', 401));
@@ -66,10 +67,13 @@ export async function verifyToken(
         email: true,
         role: true,
         isActive: true,
+        organizationId: true,
+        branchId: true,
+        organization: {
+          select: { isActive: true },
+        },
         employee: {
-          select: {
-            status: true,
-          },
+          select: { status: true },
         },
       },
     });
@@ -84,11 +88,24 @@ export async function verifyToken(
       return;
     }
 
+    if (user.role !== Role.PlatformAdmin) {
+      if (!user.organizationId || !user.organization) {
+        next(new AppError('Organization scope is missing.', 403));
+        return;
+      }
+      if (!user.organization.isActive) {
+        next(new AppError('Organization has been suspended.', 403));
+        return;
+      }
+    }
+
     req.user = {
       userId: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
+      organizationId: user.organizationId,
+      branchId: user.branchId,
     };
 
     next();

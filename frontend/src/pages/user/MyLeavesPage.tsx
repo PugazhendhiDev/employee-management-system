@@ -1,7 +1,8 @@
-import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+import { formatBusinessDate } from "../../utils/attendance-time";
 
 interface LeaveItem {
   id: string;
@@ -10,6 +11,10 @@ interface LeaveItem {
   endDate: string;
   reason: string;
   status: "Pending" | "Approved" | "Rejected";
+  branch?: {
+    id: string;
+    name: string;
+  } | null;
 }
 
 export default function MyLeavesPage() {
@@ -24,20 +29,21 @@ export default function MyLeavesPage() {
     reason: "",
   });
 
-  const fetchLeaves = async () => {
+  const fetchLeaves = useCallback(async () => {
     try {
+      setLoading(true);
       const res = await api.get("/leaves");
-      setLeaves(res.data.leaves);
+      setLeaves(res.data?.leaves ?? []);
     } catch {
       toast.error("Failed to load leave requests.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchLeaves();
-  }, []);
+    void fetchLeaves();
+  }, [fetchLeaves]);
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -46,16 +52,26 @@ export default function MyLeavesPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!formData.startDate || !formData.endDate || !formData.reason.trim()) {
-      return toast.error("All fields are required.");
+    const trimmedReason = formData.reason.trim();
+    if (!formData.startDate || !formData.endDate || !trimmedReason) {
+      toast.error("All fields are required.");
+      return;
+    }
+
+    if (formData.endDate < formData.startDate) {
+      toast.error("End date cannot be earlier than start date.");
+      return;
     }
 
     try {
       setSubmitting(true);
-      await api.post("/leaves", formData);
+      await api.post("/leaves", {
+        ...formData,
+        reason: trimmedReason,
+      });
       toast.success("Leave request submitted!");
       setFormData({
         type: "Casual Leave",
@@ -63,7 +79,7 @@ export default function MyLeavesPage() {
         endDate: "",
         reason: "",
       });
-      fetchLeaves();
+      await fetchLeaves();
     } catch (error) {
       if (axios.isAxiosError(error)) {
         toast.error(
@@ -93,7 +109,7 @@ export default function MyLeavesPage() {
 
   return (
     <div className="space-y-6">
-      <ToastContainer/>
+      <ToastContainer />
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <h2 className="text-base font-semibold text-slate-900 mb-4">
           Apply for Leave
@@ -141,6 +157,7 @@ export default function MyLeavesPage() {
               name="endDate"
               type="date"
               required
+              min={formData.startDate || undefined}
               value={formData.endDate}
               onChange={handleChange}
               className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
@@ -201,11 +218,16 @@ export default function MyLeavesPage() {
                 {leaves.map((leave) => (
                   <tr key={leave.id} className="hover:bg-slate-50">
                     <td className="py-3.5 px-6 font-medium text-slate-900">
-                      {leave.type}
+                      <div>{leave.type}</div>
+                      {leave.branch?.name && (
+                        <div className="text-xs font-normal text-slate-500">
+                          {leave.branch.name}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-6 text-slate-700 tabular-nums">
-                      {new Date(leave.startDate).toLocaleDateString()} –{" "}
-                      {new Date(leave.endDate).toLocaleDateString()}
+                      {formatBusinessDate(leave.startDate)} –{" "}
+                      {formatBusinessDate(leave.endDate)}
                     </td>
                     <td className="py-3.5 px-6 text-slate-600 max-w-xs truncate">
                       {leave.reason}
@@ -227,7 +249,7 @@ export default function MyLeavesPage() {
                       {leave.status === "Pending" && (
                         <button
                           type="button"
-                          onClick={() => handleCancel(leave.id)}
+                          onClick={() => void handleCancel(leave.id)}
                           className="text-red-600 hover:underline font-medium cursor-pointer"
                         >
                           Cancel

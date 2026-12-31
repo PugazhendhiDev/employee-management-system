@@ -25,19 +25,43 @@ function isValidTimeZone(tz: string): boolean {
   }
 }
 
-export async function getMyProfile(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+export async function getMyProfile(
+  organizationId: string | null | undefined,
+  userId: string
+) {
+  const user = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      ...(organizationId ? { organizationId } : {}),
+    },
     select: {
       id: true,
       name: true,
       email: true,
       role: true,
+      organizationId: true,
+      branchId: true,
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+        },
+      },
+      branch: {
+        select: {
+          id: true,
+          name: true,
+          city: true,
+          timezone: true,
+        },
+      },
       lastLogin: true,
       createdAt: true,
       employee: {
         include: {
           department: { select: { id: true, name: true } },
+          branch: { select: { id: true, name: true, timezone: true } },
           shift: {
             select: {
               id: true,
@@ -60,9 +84,16 @@ export async function getMyProfile(userId: string) {
   return user;
 }
 
-export async function updateMyProfile(userId: string, data: UpdateProfileInput) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+export async function updateMyProfile(
+  organizationId: string | null | undefined,
+  userId: string,
+  data: UpdateProfileInput
+) {
+  const user = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      ...(organizationId ? { organizationId } : {}),
+    },
     include: { employee: true },
   });
 
@@ -80,31 +111,38 @@ export async function updateMyProfile(userId: string, data: UpdateProfileInput) 
         data: {
           firstName,
           lastName,
-          phone: data.phone !== undefined ? data.phone.trim() || null : user.employee.phone,
+          phone:
+            data.phone !== undefined
+              ? data.phone.trim() || null
+              : user.employee.phone,
         },
       });
 
       await tx.user.update({
-        where: { id: userId },
+        where: { id: user.id },
         data: { name: `${firstName} ${lastName}` },
       });
     } else if (data.name?.trim()) {
       await tx.user.update({
-        where: { id: userId },
+        where: { id: user.id },
         data: { name: data.name.trim() },
       });
     }
   });
 
-  return getMyProfile(userId);
+  return getMyProfile(organizationId, userId);
 }
 
 export async function updateMyPreferences(
+  organizationId: string | null | undefined,
   userId: string,
   data: UpdatePreferencesInput
 ) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+  const user = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      ...(organizationId ? { organizationId } : {}),
+    },
     select: { id: true },
   });
 
@@ -127,11 +165,17 @@ export async function updateMyPreferences(
 }
 
 export async function updateMyPassword(
+  organizationId: string | null | undefined,
   userId: string,
   currentPassword: string,
   newPassword: string
 ) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findFirst({
+    where: {
+      id: userId,
+      ...(organizationId ? { organizationId } : {}),
+    },
+  });
 
   if (!user) {
     throw new AppError('User not found.', 404);
@@ -145,7 +189,7 @@ export async function updateMyPassword(
   const passwordHash = await bcrypt.hash(newPassword, 10);
 
   await prisma.user.update({
-    where: { id: userId },
+    where: { id: user.id },
     data: { passwordHash },
   });
 }

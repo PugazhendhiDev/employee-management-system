@@ -1,18 +1,36 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
+
+interface BranchOption {
+  id: string;
+  name: string;
+  city?: string | null;
+}
+
+interface CurrentUser {
+  role?: string;
+  organizationId?: string | null;
+  branchId?: string | null;
+}
 
 interface Department {
   id: string;
   name: string;
   description: string | null;
+  branchId?: string | null;
+  branch?: { id: string; name: string } | null;
   _count?: {
     employees: number;
   };
 }
 
 export default function DepartmentsPage() {
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
   const [departments, setDepartments] = useState<Department[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
@@ -22,22 +40,62 @@ export default function DepartmentsPage() {
   const [editingDept, setEditingDept] = useState<Department | null>(null);
   const [name, setName] = useState<string>("");
   const [description, setDescription] = useState<string>("");
+  const [branchId, setBranchId] = useState<string>("");
 
-  const fetchDepartments = async () => {
+  const isOrgAdmin = currentUser?.role === "OrgAdmin";
+  const isBranchAdmin = currentUser?.role === "BranchAdmin";
+  const canManage = isOrgAdmin || currentUser?.role === "Admin";
+
+  const effectiveBranchId = useMemo(() => {
+    if (isBranchAdmin) return currentUser?.branchId ?? undefined;
+    return selectedBranchId || undefined;
+  }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
+
+  const fetchCurrentUser = useCallback(async () => {
+    try {
+      const res = await api.get("/auth/verify");
+      setCurrentUser(res.data?.user ?? null);
+    } catch {
+      setCurrentUser(null);
+    }
+  }, []);
+
+  const fetchBranches = useCallback(async () => {
+    try {
+      const res = await api.get("/branches");
+      setBranches(res.data?.branches ?? []);
+    } catch {
+      setBranches([]);
+    }
+  }, []);
+
+  const fetchDepartments = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get("/departments");
+      const res = await api.get("/departments", {
+        params: effectiveBranchId ? { branchId: effectiveBranchId } : undefined,
+      });
       setDepartments(res.data.departments ?? []);
     } catch {
       toast.error("Failed to load departments.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [effectiveBranchId]);
+
+  useEffect(() => {
+    void fetchCurrentUser();
+  }, [fetchCurrentUser]);
+
+  useEffect(() => {
+    if (isOrgAdmin) {
+      void fetchBranches();
+    }
+  }, [isOrgAdmin, fetchBranches]);
 
   useEffect(() => {
     void fetchDepartments();
-  }, []);
+  }, [fetchDepartments]);
 
   const filteredDepartments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -45,7 +103,10 @@ export default function DepartmentsPage() {
     return departments.filter((dept) => {
       const deptName = dept.name.toLowerCase();
       const deptDesc = (dept.description ?? "").toLowerCase();
-      return deptName.includes(q) || deptDesc.includes(q);
+      const branchName = (dept.branch?.name ?? "").toLowerCase();
+      return (
+        deptName.includes(q) || deptDesc.includes(q) || branchName.includes(q)
+      );
     });
   }, [departments, searchQuery]);
 
@@ -53,6 +114,7 @@ export default function DepartmentsPage() {
     setEditingDept(null);
     setName("");
     setDescription("");
+    setBranchId(selectedBranchId || "");
     setIsModalOpen(true);
   };
 
@@ -60,6 +122,7 @@ export default function DepartmentsPage() {
     setEditingDept(dept);
     setName(dept.name);
     setDescription(dept.description || "");
+    setBranchId(dept.branchId ?? dept.branch?.id ?? "");
     setIsModalOpen(true);
   };
 
@@ -69,6 +132,7 @@ export default function DepartmentsPage() {
     setEditingDept(null);
     setName("");
     setDescription("");
+    setBranchId("");
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -84,23 +148,24 @@ export default function DepartmentsPage() {
 
     try {
       setSubmitting(true);
+      const payload = {
+        name: trimmedName,
+        description: trimmedDesc,
+        ...(isOrgAdmin && branchId ? { branchId } : {}),
+      };
+
       if (editingDept) {
-        await api.put(`/departments/${editingDept.id}`, {
-          name: trimmedName,
-          description: trimmedDesc,
-        });
+        await api.put(`/departments/${editingDept.id}`, payload);
         toast.success("Department updated successfully.");
       } else {
-        await api.post("/departments", {
-          name: trimmedName,
-          description: trimmedDesc,
-        });
+        await api.post("/departments", payload);
         toast.success("Department created successfully.");
       }
       setIsModalOpen(false);
       setEditingDept(null);
       setName("");
       setDescription("");
+      setBranchId("");
       void fetchDepartments();
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -135,29 +200,55 @@ export default function DepartmentsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">Departments</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg font-semibold text-slate-900">Departments</h1>
+            {isBranchAdmin && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-200 text-slate-700">
+                Branch Scoped · Read Only
+              </span>
+            )}
+          </div>
           <p className="text-sm text-slate-500">
             Manage organizational departments and assigned employee counts.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isOrgAdmin && branches.length > 0 && (
+            <select
+              value={selectedBranchId}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
+              aria-label="Filter departments by branch"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">All Branches</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                  {branch.city ? ` (${branch.city})` : ""}
+                </option>
+              ))}
+            </select>
+          )}
+
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search name or description..."
+            placeholder="Search name, branch, desc..."
             aria-label="Search departments"
             className="w-60 px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition cursor-pointer"
-          >
-            + Add Department
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition cursor-pointer"
+            >
+              + Add Department
+            </button>
+          )}
         </div>
       </div>
 
@@ -182,9 +273,12 @@ export default function DepartmentsPage() {
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-600">
                   <th className="py-3 px-6">Name</th>
+                  <th className="py-3 px-6">Branch</th>
                   <th className="py-3 px-6">Description</th>
                   <th className="py-3 px-6">Active Employees</th>
-                  <th className="py-3 px-6 text-right">Actions</th>
+                  {canManage && (
+                    <th className="py-3 px-6 text-right">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-sm">
@@ -194,27 +288,32 @@ export default function DepartmentsPage() {
                       {dept.name}
                     </td>
                     <td className="py-3.5 px-6 text-slate-600">
+                      {dept.branch?.name ?? "Org-wide"}
+                    </td>
+                    <td className="py-3.5 px-6 text-slate-600">
                       {dept.description || "—"}
                     </td>
                     <td className="py-3.5 px-6 text-slate-700 tabular-nums">
                       {dept._count?.employees ?? 0}
                     </td>
-                    <td className="py-3.5 px-6 text-right space-x-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(dept)}
-                        className="text-blue-600 hover:underline font-medium cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(dept.id)}
-                        className="text-red-600 hover:underline font-medium cursor-pointer"
-                      >
-                        Delete
-                      </button>
-                    </td>
+                    {canManage && (
+                      <td className="py-3.5 px-6 text-right space-x-3 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(dept)}
+                          className="text-blue-600 hover:underline font-medium cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(dept.id)}
+                          className="text-red-600 hover:underline font-medium cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -223,7 +322,7 @@ export default function DepartmentsPage() {
         )}
       </div>
 
-      {isModalOpen && (
+      {isModalOpen && canManage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="dialog"
@@ -268,6 +367,27 @@ export default function DepartmentsPage() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+
+              {isOrgAdmin && branches.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Branch Scope
+                  </label>
+                  <select
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.target.value)}
+                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Org-wide (All Branches)</option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name}
+                        {branch.city ? ` (${branch.city})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
