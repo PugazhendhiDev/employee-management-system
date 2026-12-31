@@ -29,8 +29,8 @@ function isAdminRole(role?: Role): boolean {
 }
 
 function getDefaultRoute(role?: Role): string {
-  if (role === "PlatformAdmin") return "/platform/organizations";
-  if (role === "OrgAdmin") return "/org/dashboard";
+  if (role === "PlatformAdmin") return "/organizations";
+  if (role === "OrgAdmin") return "/dashboard";
   return "/dashboard";
 }
 
@@ -58,7 +58,6 @@ const App = () => {
     try {
       await api.post("/auth/logout");
     } catch {
-      // ignore network errors on logout
     } finally {
       localStorage.clear();
       sessionStorage.clear();
@@ -118,9 +117,9 @@ const App = () => {
             path="dashboard"
             element={
               isPlatformAdmin ? (
-                <Navigate to="/platform/organizations" replace />
+                <Navigate to="/organizations" replace />
               ) : isOrgAdmin ? (
-                <Navigate to="/org/dashboard" replace />
+                <OrgAdminDashboard />
               ) : isTenantAdmin ? (
                 <AdminDashboard />
               ) : (
@@ -133,7 +132,7 @@ const App = () => {
             path="attendance"
             element={
               isPlatformAdmin ? (
-                <Navigate to="/platform/organizations" replace />
+                <Navigate to="/organizations" replace />
               ) : isTenantAdmin ? (
                 <AdminAttendancePage />
               ) : (
@@ -146,7 +145,7 @@ const App = () => {
             path="leaves"
             element={
               isPlatformAdmin ? (
-                <Navigate to="/platform/organizations" replace />
+                <Navigate to="/organizations" replace />
               ) : isTenantAdmin ? (
                 <AdminLeavesPage />
               ) : (
@@ -173,15 +172,10 @@ const App = () => {
             </>
           )}
 
-          {isOrgAdmin && (
-            <>
-              <Route path="org/dashboard" element={<OrgAdminDashboard />} />
-              <Route path="org/branches" element={<BranchesPage />} />
-            </>
-          )}
+          {isOrgAdmin && <Route path="branches" element={<BranchesPage />} />}
 
           {isPlatformAdmin && (
-            <Route path="platform/organizations" element={<PlatformDashboard />} />
+            <Route path="organizations" element={<PlatformDashboard />} />
           )}
         </Route>
 

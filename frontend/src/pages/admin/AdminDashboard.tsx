@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { toast, ToastContainer } from "react-toastify";
 import api from "../../api/axios";
 
+const MAX_DASHBOARD_ITEMS = 2;
+
 interface BranchOption {
   id: string;
   name: string;
@@ -73,6 +75,16 @@ export default function AdminDashboard() {
     return selectedBranchId || undefined;
   }, [isBranchAdmin, currentUser?.branchId, selectedBranchId]);
 
+  const visibleLeaves = useMemo(
+    () => recentLeaves.slice(0, MAX_DASHBOARD_ITEMS),
+    [recentLeaves]
+  );
+
+  const visibleCheckIns = useMemo(
+    () => todayAttendance.slice(0, MAX_DASHBOARD_ITEMS),
+    [todayAttendance]
+  );
+
   const fetchCurrentUser = useCallback(async () => {
     try {
       const res = await api.get("/auth/verify");
@@ -129,11 +141,11 @@ export default function AdminDashboard() {
   }, [fetchDashboard]);
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Loading dashboard...</p>;
+    return <p className="px-6 py-4 text-sm text-slate-500">Loading dashboard...</p>;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 px-6 pb-6">
       <ToastContainer />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -218,13 +230,13 @@ export default function AdminDashboard() {
             </Link>
           </div>
 
-          {recentLeaves.length === 0 ? (
+          {visibleLeaves.length === 0 ? (
             <p className="p-6 text-sm text-slate-500">
               No pending leave requests.
             </p>
           ) : (
             <div className="divide-y divide-slate-200">
-              {recentLeaves.map((leave) => (
+              {visibleLeaves.map((leave) => (
                 <div
                   key={leave.id}
                   className="px-6 py-3.5 flex items-center justify-between text-sm"
@@ -264,13 +276,13 @@ export default function AdminDashboard() {
             </Link>
           </div>
 
-          {todayAttendance.length === 0 ? (
+          {visibleCheckIns.length === 0 ? (
             <p className="p-6 text-sm text-slate-500">
               No check-ins recorded today.
             </p>
           ) : (
             <div className="divide-y divide-slate-200">
-              {todayAttendance.map((record) => (
+              {visibleCheckIns.map((record) => (
                 <div
                   key={record.id}
                   className="px-6 py-3.5 flex items-center justify-between text-sm"

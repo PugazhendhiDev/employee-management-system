@@ -13,7 +13,7 @@ export default function OrgAdminDashboard() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link
-            to="/org/branches"
+            to="/branches"
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
           >
             Branches

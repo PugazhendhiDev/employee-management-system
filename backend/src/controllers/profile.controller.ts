@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { Role } from '../generated/prisma/client.ts';
 import { AppError } from '../utils/AppError.ts';
 import { getOrgScope } from '../utils/tenantScope.ts';
 import {
@@ -8,14 +9,22 @@ import {
   updateMyPreferences,
 } from '../services/profile.service.ts';
 
+function resolveProfileOrgId(req: Request): string | null {
+  const user = req.user!;
+  if (user.role === Role.PlatformAdmin) {
+    return null;
+  }
+  return getOrgScope(user).organizationId;
+}
+
 export async function fetchProfile(req: Request, res: Response): Promise<void> {
-  const { organizationId } = getOrgScope(req.user!);
+  const organizationId = resolveProfileOrgId(req);
   const profile = await getMyProfile(organizationId, req.user!.userId);
   res.status(200).json({ profile });
 }
 
 export async function editProfile(req: Request, res: Response): Promise<void> {
-  const { organizationId } = getOrgScope(req.user!);
+  const organizationId = resolveProfileOrgId(req);
   const profile = await updateMyProfile(organizationId, req.user!.userId, req.body);
   res.status(200).json({
     message: 'Profile updated successfully.',
@@ -24,7 +33,7 @@ export async function editProfile(req: Request, res: Response): Promise<void> {
 }
 
 export async function editPreferences(req: Request, res: Response): Promise<void> {
-  const { organizationId } = getOrgScope(req.user!);
+  const organizationId = resolveProfileOrgId(req);
   const preferences = await updateMyPreferences(organizationId, req.user!.userId, req.body);
   res.status(200).json({
     message: 'Display preferences updated successfully.',
@@ -33,7 +42,7 @@ export async function editPreferences(req: Request, res: Response): Promise<void
 }
 
 export async function changePassword(req: Request, res: Response): Promise<void> {
-  const { organizationId } = getOrgScope(req.user!);
+  const organizationId = resolveProfileOrgId(req);
   const { currentPassword, newPassword } = req.body;
 
   if (!currentPassword || !newPassword) {
